@@ -1,0 +1,182 @@
+import Foundation
+
+/// Full persisted application state stored locally in ~/Library/Application Support/AuraTube/state.json.
+public struct PersistedAppState: Codable, Sendable, Equatable {
+    public var schemaVersion: Int
+    public var queue: [Track]
+    public var currentIndex: Int
+    public var playlists: [Playlist]
+    public var history: [HistoryItem]
+    public var savedPositions: [String: Int]
+    public var dailyListeningSeconds: [String: Int]
+    public var subscriptions: [SubscribedChannel]
+    public var seenEpisodes: [String: Bool]
+    public var lastConnectionAt: Int64
+    public var playbackRate: Double
+    public var repeatMode: RepeatMode
+    public var themeMode: ThemeMode
+    public var nightDimSettings: NightDimSettings
+    public var compressorSettings: DynamicCompressorSettings
+
+    public init(
+        schemaVersion: Int = 1,
+        queue: [Track],
+        currentIndex: Int,
+        playlists: [Playlist],
+        history: [HistoryItem],
+        savedPositions: [String: Int],
+        dailyListeningSeconds: [String: Int],
+        subscriptions: [SubscribedChannel],
+        seenEpisodes: [String: Bool],
+        lastConnectionAt: Int64,
+        playbackRate: Double = 1.0,
+        repeatMode: RepeatMode = .off,
+        themeMode: ThemeMode = .system,
+        nightDimSettings: NightDimSettings = NightDimSettings(),
+        compressorSettings: DynamicCompressorSettings = .default
+    ) {
+        self.schemaVersion = schemaVersion
+        self.queue = queue
+        self.currentIndex = currentIndex
+        self.playlists = playlists
+        self.history = history
+        self.savedPositions = savedPositions
+        self.dailyListeningSeconds = dailyListeningSeconds
+        self.subscriptions = subscriptions
+        self.seenEpisodes = seenEpisodes
+        self.lastConnectionAt = lastConnectionAt
+        self.playbackRate = playbackRate
+        self.repeatMode = repeatMode
+        self.themeMode = themeMode
+        self.nightDimSettings = nightDimSettings
+        self.compressorSettings = compressorSettings
+    }
+
+    public static func initialDefault(
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> PersistedAppState {
+        let nowMs = Int64(now.timeIntervalSince1970 * 1000)
+        let tracks = DefaultSeedContent.suggestedTracks(nowMs: nowMs)
+        let initialHistory: [HistoryItem] = tracks.first.map {
+            [
+                HistoryItem(
+                    id: "hist-initial-1",
+                    track: $0,
+                    playedAt: nowMs - 1_800_000,
+                    lastPosition: 45
+                )
+            ]
+        } ?? []
+
+        return PersistedAppState(
+            queue: tracks,
+            currentIndex: 0,
+            playlists: DefaultSeedContent.defaultPlaylists(nowMs: nowMs),
+            history: initialHistory,
+            savedPositions: [:],
+            dailyListeningSeconds: [:],
+            subscriptions: DefaultSeedContent.subscribedChannels(nowMs: nowMs),
+            seenEpisodes: [
+                "5qap5aO4i9A": true,
+                "DWcJFNfaw9c": true
+            ],
+            lastConnectionAt: nowMs - 12 * 3_600_000,
+            playbackRate: 1.0,
+            repeatMode: .off,
+            themeMode: .system,
+            nightDimSettings: NightDimSettings(),
+            compressorSettings: .default
+        )
+    }
+
+    public var librarySnapshot: LibrarySnapshot {
+        LibrarySnapshot(
+            playlists: playlists,
+            queue: queue,
+            currentIndex: currentIndex,
+            savedPositions: savedPositions,
+            subscriptions: subscriptions,
+            history: history
+        )
+    }
+
+    public mutating func apply(snapshot: LibrarySnapshot) {
+        self.playlists = snapshot.playlists
+        self.queue = snapshot.queue
+        self.currentIndex = max(0, min(snapshot.currentIndex, max(0, snapshot.queue.count - 1)))
+        self.savedPositions = snapshot.savedPositions
+        self.subscriptions = snapshot.subscriptions
+        self.history = Array(snapshot.history.prefix(LibraryDomain.historyCap))
+    }
+}
+
+/// Atomic file-based JSON store under ~/Library/Application Support/AuraTube/.
+public final class LocalPersistenceStore: Sendable {
+    public let baseDirectoryURL: URL
+    public let stateFileURL: URL
+    public let vgmCacheDirectoryURL: URL
+
+    public init(baseDirectoryURL: URL? = nil) {
+        let root: URL
+        if let custom = baseDirectoryURL {
+            root = custom
+        } else {
+            let appSupport = FileManager.default.urls(
+                for: .applicationSupportDirectory,
+                in: .userDomainMask
+            ).first ?? URL(fileURLWithPath: NSTemporaryDirectory())
+            root = appSupport.appendingPathComponent("AuraTube", isDirectory: true)
+        }
+        self.baseDirectoryURL = root
+        self.stateFileURL = root.appendingPathComponent("state.json", isDirectory: false)
+        self.vgmCacheDirectoryURL = root.appendingPathComponent("VGM", isDirectory: true)
+    }
+
+    public func ensureDirectoriesExist() throws {
+        try FileManager.default.createDirectory(at: baseDirectoryURL, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: vgmCacheDirectoryURL, withIntermediateDirectories: true)
+    }
+
+    public func loadState() -> PersistedAppState {
+        guard FileManager.default.fileExists(atPath: stateFileURL.path),
+              let data = try? Data(contentsOf: stateFileURL),
+              var decoded = try? JSONDecoder().decode(PersistedAppState.self, from: data) else {
+            return PersistedAppState.initialDefault()
+        }
+
+        // Enforce invariants on load
+        if decoded.queue.isEmpty {
+            decoded.queue = DefaultSeedContent.suggestedTracks()
+        }
+        decoded.currentIndex = max(0, min(decoded.currentIndex, decoded.queue.count - 1))
+        decoded.history = Array(decoded.history.prefix(LibraryDomain.historyCap))
+        decoded.dailyListeningSeconds = LibraryDomain.pruneDailyListeningRecord(decoded.dailyListeningSeconds)
+        decoded.playbackRate = PlaybackSpeedOptions.sanitized(decoded.playbackRate)
+        return decoded
+    }
+
+    public func saveState(_ state: PersistedAppState) throws {
+        try ensureDirectoriesExist()
+        var sanitized = state
+        sanitized.history = Array(sanitized.history.prefix(LibraryDomain.historyCap))
+        sanitized.dailyListeningSeconds = LibraryDomain.pruneDailyListeningRecord(sanitized.dailyListeningSeconds)
+        sanitized.playbackRate = PlaybackSpeedOptions.sanitized(sanitized.playbackRate)
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        let data = try encoder.encode(sanitized)
+        try data.write(to: stateFileURL, options: [.atomic])
+    }
+
+    public func exportBackup(from state: PersistedAppState, to destinationURL: URL) throws {
+        let payload = LibraryBackupService.createBackupPayload(from: state.librarySnapshot)
+        let data = try LibraryBackupService.encodeBackupJSON(payload)
+        try data.write(to: destinationURL, options: [.atomic])
+    }
+
+    public func importBackup(from sourceURL: URL) throws -> AuraTubeLibraryBackup {
+        let data = try Data(contentsOf: sourceURL)
+        return try LibraryBackupService.parseBackupJSON(data)
+    }
+}
