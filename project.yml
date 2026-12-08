@@ -1,0 +1,60 @@
+name: AuraTube
+options:
+  bundleIdPrefix: com.pafleraf
+  deploymentTarget:
+    macOS: "14.0"
+  xcodeVersion: "16.0"
+
+packages:
+  AuraTubeCore:
+    path: Packages/AuraTubeCore
+
+settings:
+  base:
+    ARCHS: arm64
+    ONLY_ACTIVE_ARCH: YES
+    VALID_ARCHS: arm64
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+
+targets:
+  AuraTube:
+    type: application
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: Sources/AuraTubeMac
+        excludes:
+          - Resources/Info.plist
+          - Resources/AuraTube.entitlements
+    info:
+      path: Sources/AuraTubeMac/Resources/Info.plist
+    entitlements:
+      path: Sources/AuraTubeMac/Resources/AuraTube.entitlements
+    settings:
+      base:
+        PRODUCT_NAME: AuraTube
+        PRODUCT_BUNDLE_IDENTIFIER: com.pafleraf.auratube
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        COMBINE_HIDPI_IMAGES: YES
+        ENABLE_HARDENED_RUNTIME: YES
+    dependencies:
+      - package: AuraTubeCore
+        product: AuraTubeCore
+
+schemes:
+  AuraTube:
+    build:
+      targets:
+        AuraTube: all
+    run:
+      config: Debug
+    archive:
+      config: Release

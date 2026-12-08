@@ -1,0 +1,398 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		032E5F5505D3F3C050AD2288 /* AuraTubeCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9547689CE18B7871D5CF048D /* AuraTubeCore */; };
+		0AAAB55EC42B819E3E73E67E /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F908EB8603ADDF5659A3988D /* AppStore.swift */; };
+		0C41094869A1F704AFD6EA4F /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 473F7DB4F9079F64BA93A755 /* ContentView.swift */; };
+		7D7E1B5639819EA570AA7334 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 55CFAA98E44E00674D0E2BE4 /* Assets.xcassets */; };
+		94FC6FECCA43056E05E647F3 /* AuraTubeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C8EBC9579E1E482AF147F04 /* AuraTubeApp.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		29E34171E85BA45CE8242DC4 /* AuraTube.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AuraTube.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		3C8EBC9579E1E482AF147F04 /* AuraTubeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuraTubeApp.swift; sourceTree = "<group>"; };
+		473F7DB4F9079F64BA93A755 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		55CFAA98E44E00674D0E2BE4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F908EB8603ADDF5659A3988D /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
+		FA1F894CA7F88654BB6309D5 /* AuraTubeCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = AuraTubeCore; path = Packages/AuraTubeCore; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		19CE410FF4DF76EC59C81AEA /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				032E5F5505D3F3C050AD2288 /* AuraTubeCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		172885B755B03B5D8ADEF2FF /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				55CFAA98E44E00674D0E2BE4 /* Assets.xcassets */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		6BF6AF551EDBDF53248EEDD6 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				473F7DB4F9079F64BA93A755 /* ContentView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		97598ABC02EB956FEF4597E4 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				F908EB8603ADDF5659A3988D /* AppStore.swift */,
+				3C8EBC9579E1E482AF147F04 /* AuraTubeApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		BF2B2F253A7679EBD2D3361B = {
+			isa = PBXGroup;
+			children = (
+				CB85B2A8F8C19BEB1330CA14 /* AuraTubeMac */,
+				E1EA0967493028E123C25AA5 /* Packages */,
+				E385736055E296DC700001D0 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		CB85B2A8F8C19BEB1330CA14 /* AuraTubeMac */ = {
+			isa = PBXGroup;
+			children = (
+				97598ABC02EB956FEF4597E4 /* App */,
+				172885B755B03B5D8ADEF2FF /* Resources */,
+				6BF6AF551EDBDF53248EEDD6 /* Views */,
+			);
+			name = AuraTubeMac;
+			path = Sources/AuraTubeMac;
+			sourceTree = "<group>";
+		};
+		E1EA0967493028E123C25AA5 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				FA1F894CA7F88654BB6309D5 /* AuraTubeCore */,
+			);
+			path = Packages;
+			sourceTree = "<group>";
+		};
+		E385736055E296DC700001D0 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				29E34171E85BA45CE8242DC4 /* AuraTube.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		70D1A175BC2BE3E7B2E8B38F /* AuraTube */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 60082E5706F303A16711D2C2 /* Build configuration list for PBXNativeTarget "AuraTube" */;
+			buildPhases = (
+				C4ACAE419393C5B21621C2DB /* Sources */,
+				2BCF638717C0B950FEA302CC /* Resources */,
+				19CE410FF4DF76EC59C81AEA /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = AuraTube;
+			packageProductDependencies = (
+				9547689CE18B7871D5CF048D /* AuraTubeCore */,
+			);
+			productName = AuraTube;
+			productReference = 29E34171E85BA45CE8242DC4 /* AuraTube.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		19B4E4926201FFE22ED390B5 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					70D1A175BC2BE3E7B2E8B38F = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Manual;
+					};
+				};
+			};
+			buildConfigurationList = 5392A4E1AF021CCCE65E8E6E /* Build configuration list for PBXProject "AuraTube" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = BF2B2F253A7679EBD2D3361B;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				72E616E9B696B7F3B30D395C /* XCLocalSwiftPackageReference "Packages/AuraTubeCore" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = E385736055E296DC700001D0 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				70D1A175BC2BE3E7B2E8B38F /* AuraTube */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		2BCF638717C0B950FEA302CC /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7D7E1B5639819EA570AA7334 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C4ACAE419393C5B21621C2DB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0AAAB55EC42B819E3E73E67E /* AppStore.swift in Sources */,
+				94FC6FECCA43056E05E647F3 /* AuraTubeApp.swift in Sources */,
+				0C41094869A1F704AFD6EA4F /* ContentView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		6FCF120403EC65243B8E75C1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Sources/AuraTubeMac/Resources/AuraTube.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_FILE = Sources/AuraTubeMac/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pafleraf.auratube;
+				PRODUCT_NAME = AuraTube;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		71951A9CBF7018D02461149E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				VALID_ARCHS = arm64;
+			};
+			name = Release;
+		};
+		71E3EFE539702857930A6A86 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Sources/AuraTubeMac/Resources/AuraTube.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_FILE = Sources/AuraTubeMac/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pafleraf.auratube;
+				PRODUCT_NAME = AuraTube;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		8CDA0404493B621E3027D9D2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				VALID_ARCHS = arm64;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		5392A4E1AF021CCCE65E8E6E /* Build configuration list for PBXProject "AuraTube" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8CDA0404493B621E3027D9D2 /* Debug */,
+				71951A9CBF7018D02461149E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		60082E5706F303A16711D2C2 /* Build configuration list for PBXNativeTarget "AuraTube" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				71E3EFE539702857930A6A86 /* Debug */,
+				6FCF120403EC65243B8E75C1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		72E616E9B696B7F3B30D395C /* XCLocalSwiftPackageReference "Packages/AuraTubeCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/AuraTubeCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		9547689CE18B7871D5CF048D /* AuraTubeCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AuraTubeCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 19B4E4926201FFE22ED390B5 /* Project object */;
+}
