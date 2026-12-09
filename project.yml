@@ -35,8 +35,44 @@ targets:
           - Resources/AuraTube.entitlements
     info:
       path: Sources/AuraTubeMac/Resources/Info.plist
+      properties:
+        CFBundleDevelopmentRegion: es
+        CFBundleDisplayName: AuraTube
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.music
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Video Game Music File
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.auratube.vgm
+              - com.auratube.vgz
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.auratube.vgm
+            UTTypeDescription: Video Game Music (VGM)
+            UTTypeConformsTo:
+              - public.audio
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - vgm
+          - UTTypeIdentifier: com.auratube.vgz
+            UTTypeDescription: Compressed Video Game Music (VGZ)
+            UTTypeConformsTo:
+              - public.audio
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - vgz
     entitlements:
       path: Sources/AuraTubeMac/Resources/AuraTube.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.network.server: true
+        com.apple.security.files.user-selected.read-write: true
     settings:
       base:
         PRODUCT_NAME: AuraTube
