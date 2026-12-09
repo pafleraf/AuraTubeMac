@@ -8,8 +8,11 @@ struct AuraTubeApp: App {
     var body: some Scene {
         WindowGroup(AuraTubeInfo.appName) {
             ContentView(store: store)
-                .frame(minWidth: 880, minHeight: 560)
+                .frame(minWidth: 860, minHeight: 580)
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+                    store.saveImmediately()
+                }
         }
-        .defaultSize(width: 1120, height: 720)
+        .defaultSize(width: 1140, height: 740)
     }
 }

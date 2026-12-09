@@ -1,5 +1,7 @@
+import AppKit
 import Foundation
 import Observation
+import SwiftUI
 import AuraTubeCore
 
 struct AppToastMessage: Equatable, Identifiable {
@@ -9,7 +11,7 @@ struct AppToastMessage: Equatable, Identifiable {
 }
 
 /// Root observable application state container for AuraTube macOS.
-/// Coordinates Library, Persistence, Network services, Dual PlaybackEngine, and Backup.
+/// Coordinates Library, Persistence, Network services, Dual PlaybackEngine, Backup, and SwiftUI views.
 @MainActor
 @Observable
 final class AppStore {
@@ -22,13 +24,22 @@ final class AppStore {
     let playback: PlaybackEngine
 
     var state: PersistedAppState
+
+    // Workspace & Navigation state
+    var rightActiveTab: ActiveWorkspaceTab = .library
     var selectedPlaylistId: String?
+    var selectedChannelFilter: String = "all"
+    var channelEpisodeOrder: [String] = []
+
+    // Popovers, sheets & async indicators
+    var isAddContentPopoverPresented: Bool = false
+    var isQueueSheetPresented: Bool = false
+    var trackForAddToPlaylistModal: Track?
     var isResolvingURL: Bool = false
     var isParsingVGM: Bool = false
     var isSubscribingChannel: Bool = false
     var isRefreshingFeed: Bool = false
     var toast: AppToastMessage?
-    var statusMessage: String = "Fase 3 lista · Motor dual (YouTube WKWebView + VGM AVAudioEngine) y Now Playing activos"
 
     private var saveTask: Task<Void, Never>?
     private var toastTask: Task<Void, Never>?
@@ -53,8 +64,18 @@ final class AppStore {
         attachPlaybackCallbacks()
     }
 
+    // MARK: - Computed Properties
+
     var isOnline: Bool {
         networkMonitor.isOnline
+    }
+
+    var preferredColorScheme: ColorScheme? {
+        switch state.themeMode {
+        case .light: return .light
+        case .dark: return .dark
+        case .system: return nil
+        }
     }
 
     var currentTrack: Track? {
@@ -62,6 +83,49 @@ final class AppStore {
         let idx = max(0, min(state.currentIndex, state.queue.count - 1))
         return state.queue[idx]
     }
+
+    var activePlaylist: Playlist? {
+        if let selectedPlaylistId, let found = state.playlists.first(where: { $0.id == selectedPlaylistId }) {
+            return found
+        }
+        return state.playlists.first
+    }
+
+    var newCountByChannel: UnseenEpisodeCounts {
+        LibraryDomain.countNewEpisodes(
+            subscriptions: state.subscriptions,
+            seenEpisodes: state.seenEpisodes,
+            lastConnectionAt: state.lastConnectionAt
+        )
+    }
+
+    var displayedChannelEpisodes: [ChannelEpisode] {
+        LibraryDomain.getDisplayedChannelEpisodes(
+            subscriptions: state.subscriptions,
+            selectedChannelFilter: selectedChannelFilter,
+            channelEpisodeOrder: channelEpisodeOrder,
+            seenEpisodes: state.seenEpisodes,
+            lastConnectionAt: state.lastConnectionAt
+        )
+    }
+
+    var isCurrentAuthorSubscribed: Bool {
+        guard let currentTrack else { return false }
+        return state.subscriptions.contains { ch in
+            ch.name.lowercased() == currentTrack.author.lowercased() ||
+            (currentTrack.channelId != nil && ch.channelId == currentTrack.channelId)
+        }
+    }
+
+    func isEpisodeNew(_ episode: ChannelEpisode) -> Bool {
+        LibraryDomain.isEpisodeUnseen(
+            episode,
+            seenEpisodes: state.seenEpisodes,
+            lastConnectionAt: state.lastConnectionAt
+        )
+    }
+
+    // MARK: - Notifications & Persistence
 
     func notify(_ text: String, isError: Bool = false) {
         toastTask?.cancel()
@@ -90,10 +154,82 @@ final class AppStore {
         try? persistence.saveState(state)
     }
 
+    func setThemeMode(_ mode: ThemeMode) {
+        state.themeMode = mode
+        scheduleSave(debounceNanoseconds: 50_000_000)
+        switch mode {
+        case .light: notify("Tema claro activado")
+        case .dark: notify("Tema oscuro activado")
+        case .system: notify("Tema automático según macOS")
+        }
+    }
+
+    // MARK: - Media Import (YouTube & Local VGM/VGZ)
+
     func resolveTrack(from urlOrID: String) async throws -> Track {
         isResolvingURL = true
         defer { isResolvingURL = false }
         return try await metadataService.resolveTrack(from: urlOrID)
+    }
+
+    @discardableResult
+    func addYouTubeURL(_ rawURL: String, playImmediately: Bool = true) async -> Bool {
+        let trimmed = rawURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            notify("Introduce o pega un enlace de YouTube válido", isError: true)
+            return false
+        }
+        guard YouTubeIDExtractor.extract(from: trimmed) != nil else {
+            notify("Enlace no reconocido. Usa una dirección de youtube.com o youtu.be", isError: true)
+            return false
+        }
+
+        do {
+            let track = try await resolveTrack(from: trimmed)
+            isAddContentPopoverPresented = false
+            if playImmediately {
+                state.queue = LibraryDomain.prependTracksToQueue(state.queue, incoming: [track])
+                state.currentIndex = 0
+                scheduleSave()
+                playback.startTrack(track, autoPlay: true, resumePosition: 0)
+                notify("Reproduciendo: \(track.title)")
+            } else {
+                enqueueSingleTrack(track, duplicateMsg: "La pista ya está en la cola")
+            }
+            return true
+        } catch {
+            notify(error.localizedDescription, isError: true)
+            return false
+        }
+    }
+
+    @discardableResult
+    func pasteAndPlayFromClipboard() async -> Bool {
+        guard let raw = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty else {
+            notify("El portapapeles está vacío", isError: true)
+            return false
+        }
+        guard YouTubeIDExtractor.extract(from: raw) != nil else {
+            notify("El texto del portapapeles no es un enlace de YouTube válido", isError: true)
+            return false
+        }
+        return await addYouTubeURL(raw, playImmediately: true)
+    }
+
+    func openVGMFilePanel(playImmediately: Bool = true) {
+        let panel = NSOpenPanel()
+        panel.title = "Seleccionar archivos de música retro (.vgm / .vgz)"
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+
+        if panel.runModal() == .OK {
+            let urls = panel.urls
+            Task {
+                await importVGMFiles(urls: urls, playImmediately: playImmediately)
+            }
+        }
     }
 
     func importVGMFiles(urls: [URL], playImmediately: Bool = true) async {
@@ -120,6 +256,7 @@ final class AppStore {
             }.value
 
             guard let first = parsedTracks.first else { return }
+            isAddContentPopoverPresented = false
             if playImmediately {
                 state.queue = LibraryDomain.prependTracksToQueue(state.queue, incoming: parsedTracks)
                 state.currentIndex = 0
@@ -145,6 +282,183 @@ final class AppStore {
         }
     }
 
+    // MARK: - Queue Operations
+
+    func playSpecificTrack(_ track: Track, resumeSec: TimeInterval = 0) {
+        if let existingIdx = state.queue.firstIndex(where: { $0.videoId == track.videoId }) {
+            state.currentIndex = existingIdx
+        } else {
+            state.queue = LibraryDomain.prependTracksToQueue(state.queue, incoming: [track])
+            state.currentIndex = 0
+        }
+        scheduleSave()
+        playback.startTrack(track, autoPlay: true, resumePosition: resumeSec)
+        notify("Reproduciendo: \(track.title)")
+    }
+
+    @discardableResult
+    func enqueueSingleTrack(_ track: Track, duplicateMsg: String = "El vídeo ya está en la cola") -> Bool {
+        state.seenEpisodes[track.videoId] = true
+        if state.queue.contains(where: { $0.videoId == track.videoId }) {
+            notify(duplicateMsg)
+            return false
+        }
+        state.queue.append(track)
+        scheduleSave()
+        notify("Añadido a la cola: \(track.title)")
+        return true
+    }
+
+    func reorderQueue(fromIndex: Int, toIndex: Int) {
+        let res = LibraryDomain.reorderQueue(state.queue, currentIndex: state.currentIndex, fromIndex: fromIndex, toIndex: toIndex)
+        state.queue = res.queue
+        state.currentIndex = res.currentIndex
+        scheduleSave()
+    }
+
+    func moveQueueOffsets(from source: IndexSet, to destination: Int) {
+        guard let fromIdx = source.first else { return }
+        let targetIdx = destination > fromIdx ? destination - 1 : destination
+        reorderQueue(fromIndex: fromIdx, toIndex: targetIdx)
+    }
+
+    func removeQueueTrack(at index: Int) {
+        let res = LibraryDomain.removeTrackFromQueue(state.queue, currentIndex: state.currentIndex, at: index)
+        if let error = res.error {
+            notify(error, isError: true)
+            return
+        }
+        let wasPlaying = playback.isPlaying
+        state.queue = res.queue
+        state.currentIndex = res.currentIndex
+        scheduleSave()
+        if res.removedCurrent, let nextTrack = currentTrack {
+            playback.startTrack(nextTrack, autoPlay: wasPlaying, resumePosition: 0)
+        }
+    }
+
+    func saveQueueAsPlaylist() {
+        guard !state.queue.isEmpty else { return }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "es_ES")
+        formatter.dateFormat = "dd MMM"
+        let dateLabel = formatter.string(from: Date())
+        let res = LibraryDomain.createPlaylistEntry(
+            in: state.playlists,
+            name: "Cola guardada (\(dateLabel))",
+            description: "\(state.queue.count) pistas de audio",
+            tracks: state.queue
+        )
+        state.playlists = res.playlists
+        selectedPlaylistId = res.created.id
+        rightActiveTab = .library
+        isQueueSheetPresented = false
+        scheduleSave()
+        notify("Cola guardada como lista \"\(res.created.name)\"")
+    }
+
+    // MARK: - Playlists Operations
+
+    func createPlaylist(name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let res = LibraryDomain.createPlaylistEntry(
+            in: state.playlists,
+            name: trimmed,
+            description: "Lista personalizada"
+        )
+        state.playlists = res.playlists
+        selectedPlaylistId = res.created.id
+        scheduleSave()
+        notify("Lista \"\(trimmed)\" creada")
+    }
+
+    func createPlaylistWithTrack(name: String, description: String = "Lista personalizada", track: Track) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let res = LibraryDomain.createPlaylistEntry(
+            in: state.playlists,
+            name: trimmed,
+            description: description,
+            tracks: [track]
+        )
+        state.playlists = res.playlists
+        selectedPlaylistId = res.created.id
+        scheduleSave()
+        notify("Lista \"\(trimmed)\" creada con 1 pista")
+    }
+
+    func addTrackToPlaylist(playlistId: String, track: Track) {
+        let res = LibraryDomain.addTrackToPlaylistEntry(in: state.playlists, playlistId: playlistId, track: track)
+        state.playlists = res.playlists
+        scheduleSave()
+        if res.alreadyExists {
+            notify("\"\(track.title)\" ya está en \(res.playlistName)")
+        } else if !res.playlistName.isEmpty {
+            notify("Añadido a \(res.playlistName)")
+        }
+    }
+
+    func playEntirePlaylist(_ playlist: Playlist, startIndex: Int = 0) {
+        guard !playlist.tracks.isEmpty else {
+            notify("Esta lista aún no tiene pistas", isError: true)
+            return
+        }
+        let safeIndex = max(0, min(startIndex, playlist.tracks.count - 1))
+        let target = playlist.tracks[safeIndex]
+        state.queue = playlist.tracks
+        state.currentIndex = safeIndex
+        scheduleSave()
+        playback.startTrack(target, autoPlay: true, resumePosition: 0)
+        notify("Reproduciendo lista: \(playlist.name)")
+    }
+
+    func deletePlaylist(id: String) {
+        state.playlists.removeAll { $0.id == id }
+        if selectedPlaylistId == id {
+            selectedPlaylistId = state.playlists.first?.id
+        }
+        scheduleSave()
+        notify("Lista eliminada")
+    }
+
+    func removeTrackFromPlaylist(playlistId: String, videoId: String) {
+        state.playlists = state.playlists.map { pl in
+            guard pl.id == playlistId else { return pl }
+            var updated = pl
+            updated.tracks.removeAll { $0.videoId == videoId }
+            return updated
+        }
+        scheduleSave()
+        notify("Pista eliminada de la lista")
+    }
+
+    func reorderPlaylistTrack(playlistId: String, fromIndex: Int, toIndex: Int) {
+        state.playlists = LibraryDomain.reorderPlaylistTracks(
+            in: state.playlists,
+            playlistId: playlistId,
+            fromIndex: fromIndex,
+            toIndex: toIndex
+        )
+        scheduleSave()
+    }
+
+    // MARK: - Listening History Operations
+
+    func deleteHistoryItem(id: String) {
+        state.history.removeAll { $0.id == id }
+        scheduleSave()
+        notify("Pista eliminada del historial")
+    }
+
+    func clearHistory() {
+        state.history = []
+        scheduleSave()
+        notify("Historial de escucha borrado")
+    }
+
+    // MARK: - Channel Subscriptions Operations
+
     @discardableResult
     func subscribeToChannel(query: String) async throws -> (channel: SubscribedChannel, alreadySubscribed: Bool) {
         isSubscribingChannel = true
@@ -156,11 +470,67 @@ final class AppStore {
             $0.name.lowercased() == resolved.name.lowercased()
         }
         if exists {
+            notify("Ya estás suscrito a \(resolved.name)")
+            selectedChannelFilter = resolved.channelId
             return (resolved, true)
         }
         state.subscriptions.insert(resolved, at: 0)
+        selectedChannelFilter = resolved.channelId
         scheduleSave()
+        notify("Suscrito a \(resolved.name) (\(resolved.episodes.count) episodios)")
         return (resolved, false)
+    }
+
+    func toggleSubscribeCurrentTrack() async {
+        guard let currentTrack else { return }
+        if isCurrentAuthorSubscribed {
+            if let matched = state.subscriptions.first(where: {
+                $0.name.lowercased() == currentTrack.author.lowercased() ||
+                (currentTrack.channelId != nil && $0.channelId == currentTrack.channelId)
+            }) {
+                selectedChannelFilter = matched.channelId
+                rightActiveTab = .channels
+            }
+            return
+        }
+        do {
+            let query = currentTrack.channelId ?? currentTrack.author
+            _ = try await subscribeToChannel(query: query)
+        } catch {
+            notify(error.localizedDescription, isError: true)
+        }
+    }
+
+    func unsubscribeChannel(channelId: String, name: String) {
+        state.subscriptions.removeAll { $0.channelId == channelId }
+        if selectedChannelFilter == channelId {
+            selectedChannelFilter = "all"
+        }
+        scheduleSave()
+        notify("Suscripción a \(name) cancelada")
+    }
+
+    func markAllEpisodesAsSeen() {
+        state.seenEpisodes = LibraryDomain.markChannelEpisodesSeen(
+            subscriptions: state.subscriptions,
+            seenEpisodes: state.seenEpisodes,
+            selectedChannelFilter: selectedChannelFilter
+        )
+        state.lastConnectionAt = Int64(Date().timeIntervalSince1970 * 1000)
+        scheduleSave()
+        notify("Todos los episodios marcados como vistos")
+    }
+
+    func deleteChannelEpisode(channelId: String, videoId: String) {
+        state.subscriptions = state.subscriptions.map { ch in
+            guard ch.channelId == channelId else { return ch }
+            var updated = ch
+            updated.episodes.removeAll { $0.videoId == videoId }
+            return updated
+        }
+        channelEpisodeOrder.removeAll { $0 == videoId }
+        scheduleSave()
+        notify("Episodio eliminado del canal")
     }
 
     func refreshAllChannelFeeds() async {
@@ -200,7 +570,10 @@ final class AppStore {
 
         state.subscriptions = updated
         scheduleSave()
+        notify("Feed de canales actualizado")
     }
+
+    // MARK: - JSON Backup v2
 
     func importLibraryBackup(_ backup: AuraTubeLibraryBackup, mode: BackupImportMode) -> String {
         let result = LibraryBackupService.applyBackup(
@@ -213,6 +586,7 @@ final class AppStore {
             selectedPlaylistId = playlistId
         }
         saveImmediately()
+        notify(result.summaryMessage)
         return result.summaryMessage
     }
 
