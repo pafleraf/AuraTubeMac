@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import Observation
 import SwiftUI
+import UniformTypeIdentifiers
 import AuraTubeCore
 
 struct AppToastMessage: Equatable, Identifiable {
@@ -574,6 +575,76 @@ final class AppStore {
     }
 
     // MARK: - JSON Backup v2
+
+    var lastBackupExportLabel: String?
+
+    func exportLibraryBackupWithPanel() {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        let defaultName = "auratube-backup-\(formatter.string(from: Date())).json"
+
+        let panel = NSSavePanel()
+        panel.title = "Exportar copia de seguridad de AuraTube"
+        panel.nameFieldStringValue = defaultName
+        panel.allowedContentTypes = [.json]
+        panel.canCreateDirectories = true
+
+        guard panel.runModal() == .OK, let destinationURL = panel.url else { return }
+
+        do {
+            try persistence.exportBackup(from: state, to: destinationURL)
+            let timeFmt = DateFormatter()
+            timeFmt.locale = Locale(identifier: "es_ES")
+            timeFmt.dateFormat = "HH:mm"
+            lastBackupExportLabel = "\(destinationURL.lastPathComponent) (\(timeFmt.string(from: Date())))"
+            notify("Copia exportada: \(state.playlists.count) listas y \(state.queue.count) pistas")
+        } catch {
+            notify("No se pudo exportar la copia: \(error.localizedDescription)", isError: true)
+        }
+    }
+
+    func importLibraryBackupWithPanel(mode: BackupImportMode) {
+        let panel = NSOpenPanel()
+        panel.title = "Importar copia de seguridad JSON de AuraTube"
+        panel.allowedContentTypes = [.json]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+
+        guard panel.runModal() == .OK, let sourceURL = panel.url else { return }
+
+        let didAccess = sourceURL.startAccessingSecurityScopedResource()
+        defer { if didAccess { sourceURL.stopAccessingSecurityScopedResource() } }
+
+        do {
+            let backup = try persistence.importBackup(from: sourceURL)
+            _ = importLibraryBackup(backup, mode: mode)
+        } catch {
+            notify(error.localizedDescription, isError: true)
+        }
+    }
+
+    func revealDataFolderInFinder() {
+        try? persistence.ensureDirectoriesExist()
+        NSWorkspace.shared.open(persistence.baseDirectoryURL)
+    }
+
+    func handleIncomingURLs(_ urls: [URL]) {
+        let vgmURLs = urls.filter { $0.isFileURL && ["vgm", "vgz"].contains($0.pathExtension.lowercased()) }
+        if !vgmURLs.isEmpty {
+            Task {
+                await importVGMFiles(urls: vgmURLs, playImmediately: true)
+            }
+            return
+        }
+
+        if let firstWebURL = urls.first(where: { !$0.isFileURL }),
+           YouTubeIDExtractor.extract(from: firstWebURL.absoluteString) != nil {
+            Task {
+                await addYouTubeURL(firstWebURL.absoluteString, playImmediately: true)
+            }
+        }
+    }
 
     func importLibraryBackup(_ backup: AuraTubeLibraryBackup, mode: BackupImportMode) -> String {
         let result = LibraryBackupService.applyBackup(

@@ -14,6 +14,8 @@
 		2935E7EC5A5E006694659423 /* LibraryWorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C238428D749D3CE65F849494 /* LibraryWorkspaceView.swift */; };
 		38E9D102555AF506E7AC470E /* AddContentPopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D30DC153E11594FF0B4174B /* AddContentPopoverView.swift */; };
 		3955C9ED44D73D44D0751E06 /* AddToPlaylistSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D41CD2B2FF1D2D2757C6B367 /* AddToPlaylistSheet.swift */; };
+		3F5AAB7F26A55A8C2E96653A /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C9BF044BF4945077CE24864 /* SettingsView.swift */; };
+		58567DB67304B9278FE44C2A /* AuraTubeCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 562C37A4416885B6D8CCAB94 /* AuraTubeCommands.swift */; };
 		595EEE9C28E580AB7AD28CDE /* ListeningHistoryChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 348EF393DEEF2A00B00B83B4 /* ListeningHistoryChartView.swift */; };
 		6853725E74EFCDA4F27F5948 /* VGMAudioEngineAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A48C41756DA1075CB3B825D9 /* VGMAudioEngineAdapter.swift */; };
 		7D7E1B5639819EA570AA7334 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 55CFAA98E44E00674D0E2BE4 /* Assets.xcassets */; };
@@ -26,11 +28,13 @@
 		B90B8E1E7E998A39B7D72ECB /* PlaylistsSectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 148A197D877D4A7B94053A51 /* PlaylistsSectionView.swift */; };
 		B9D74F17E6615704F5938B0F /* NetworkMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 194E09A6B913CCB6B2E1B10C /* NetworkMonitor.swift */; };
 		D611E8D0F3ADA81CD42D0123 /* HistorySectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0AC3050B59F8AAEF8A28996 /* HistorySectionView.swift */; };
+		E9CA3A5A0FBDE4399C985E40 /* MenuBarPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 034E19662C8C18879484F2D4 /* MenuBarPlayerView.swift */; };
 		EE56FDDA80E638B9220AC464 /* QueueSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67DCC910FFCE8D8BF426039A /* QueueSheetView.swift */; };
 		FA2852EEF5D6DEDCF02DE579 /* NowPlayingController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEB6362E2032B7FB319353FE /* NowPlayingController.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		034E19662C8C18879484F2D4 /* MenuBarPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarPlayerView.swift; sourceTree = "<group>"; };
 		148A197D877D4A7B94053A51 /* PlaylistsSectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistsSectionView.swift; sourceTree = "<group>"; };
 		194E09A6B913CCB6B2E1B10C /* NetworkMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkMonitor.swift; sourceTree = "<group>"; };
 		29E34171E85BA45CE8242DC4 /* AuraTube.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AuraTube.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -39,11 +43,13 @@
 		473F7DB4F9079F64BA93A755 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		4C25588E741ECB93F929289D /* PlayerStageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerStageView.swift; sourceTree = "<group>"; };
 		55CFAA98E44E00674D0E2BE4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		562C37A4416885B6D8CCAB94 /* AuraTubeCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuraTubeCommands.swift; sourceTree = "<group>"; };
 		67DCC910FFCE8D8BF426039A /* QueueSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueSheetView.swift; sourceTree = "<group>"; };
 		6E11133D955BBF16F5A8D789 /* ChannelsPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelsPanelView.swift; sourceTree = "<group>"; };
 		7D30DC153E11594FF0B4174B /* AddContentPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddContentPopoverView.swift; sourceTree = "<group>"; };
 		7D6024DA77780BBE7E0360B7 /* PlaybackEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackEngine.swift; sourceTree = "<group>"; };
 		8A154B44533C7F3415339452 /* LocalLoopbackBridgeServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalLoopbackBridgeServer.swift; sourceTree = "<group>"; };
+		9C9BF044BF4945077CE24864 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		A48C41756DA1075CB3B825D9 /* VGMAudioEngineAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VGMAudioEngineAdapter.swift; sourceTree = "<group>"; };
 		B9F00F5865E23C48439B6139 /* TrackArtworkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackArtworkView.swift; sourceTree = "<group>"; };
 		C238428D749D3CE65F849494 /* LibraryWorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryWorkspaceView.swift; sourceTree = "<group>"; };
@@ -87,6 +93,22 @@
 			path = Audio;
 			sourceTree = "<group>";
 		};
+		2667AA96324C74777ECE7580 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				9C9BF044BF4945077CE24864 /* SettingsView.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		34DDE95EB3B40A052A79F12E /* MenuBar */ = {
+			isa = PBXGroup;
+			children = (
+				034E19662C8C18879484F2D4 /* MenuBarPlayerView.swift */,
+			);
+			path = MenuBar;
+			sourceTree = "<group>";
+		};
 		4DF13161F4DEEF518584F9B4 /* Components */ = {
 			isa = PBXGroup;
 			children = (
@@ -102,7 +124,9 @@
 			children = (
 				473F7DB4F9079F64BA93A755 /* ContentView.swift */,
 				4DF13161F4DEEF518584F9B4 /* Components */,
+				34DDE95EB3B40A052A79F12E /* MenuBar */,
 				716D42BBC5DBD4FAE32152D6 /* Player */,
+				2667AA96324C74777ECE7580 /* Settings */,
 				EF10F59DD34F60DEC8D9D866 /* Workspace */,
 			);
 			path = Views;
@@ -130,6 +154,7 @@
 			children = (
 				F908EB8603ADDF5659A3988D /* AppStore.swift */,
 				3C8EBC9579E1E482AF147F04 /* AuraTubeApp.swift */,
+				562C37A4416885B6D8CCAB94 /* AuraTubeCommands.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -264,18 +289,21 @@
 				3955C9ED44D73D44D0751E06 /* AddToPlaylistSheet.swift in Sources */,
 				0AAAB55EC42B819E3E73E67E /* AppStore.swift in Sources */,
 				94FC6FECCA43056E05E647F3 /* AuraTubeApp.swift in Sources */,
+				58567DB67304B9278FE44C2A /* AuraTubeCommands.swift in Sources */,
 				8E9A8609B29F9C7375A1D652 /* ChannelsPanelView.swift in Sources */,
 				0C41094869A1F704AFD6EA4F /* ContentView.swift in Sources */,
 				D611E8D0F3ADA81CD42D0123 /* HistorySectionView.swift in Sources */,
 				2935E7EC5A5E006694659423 /* LibraryWorkspaceView.swift in Sources */,
 				595EEE9C28E580AB7AD28CDE /* ListeningHistoryChartView.swift in Sources */,
 				93745414D021A58BF58B7B0A /* LocalLoopbackBridgeServer.swift in Sources */,
+				E9CA3A5A0FBDE4399C985E40 /* MenuBarPlayerView.swift in Sources */,
 				B9D74F17E6615704F5938B0F /* NetworkMonitor.swift in Sources */,
 				FA2852EEF5D6DEDCF02DE579 /* NowPlayingController.swift in Sources */,
 				910CBDA8F7B5C511749B2A6D /* PlaybackEngine.swift in Sources */,
 				26D8CE8C2528FBCC262AF2A5 /* PlayerStageView.swift in Sources */,
 				B90B8E1E7E998A39B7D72ECB /* PlaylistsSectionView.swift in Sources */,
 				EE56FDDA80E638B9220AC464 /* QueueSheetView.swift in Sources */,
+				3F5AAB7F26A55A8C2E96653A /* SettingsView.swift in Sources */,
 				9B1AD096F9D77FBC0BF28C7E /* TrackArtworkView.swift in Sources */,
 				6853725E74EFCDA4F27F5948 /* VGMAudioEngineAdapter.swift in Sources */,
 				9C290AF06C3F678E70A2AD9D /* YouTubeWKBridgeAdapter.swift in Sources */,

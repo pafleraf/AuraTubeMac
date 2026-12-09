@@ -3,6 +3,7 @@ import AuraTubeCore
 
 struct ContentView: View {
     @Bindable var store: AppStore
+    @State private var isWindowDropTargeted: Bool = false
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -29,10 +30,37 @@ struct ContentView: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .zIndex(50)
             }
+
+            // Global Drag & Drop Overlay
+            if isWindowDropTargeted {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 3, dash: [10, 6]))
+                    .background(Color.accentColor.opacity(0.08).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)))
+                    .overlay {
+                        VStack(spacing: 8) {
+                            Image(systemName: "arrow.down.circle.fill")
+                                .font(.system(size: 40))
+                                .foregroundStyle(Color.accentColor)
+                            Text("Suelta un archivo .vgm / .vgz o un enlace de YouTube")
+                                .font(.headline)
+                        }
+                        .padding(20)
+                        .background(.ultraThickMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .padding(14)
+                    .allowsHitTesting(false)
+                    .zIndex(60)
+            }
         }
         .animation(.easeInOut(duration: 0.2), value: store.toast)
         .background(Color(nsColor: .windowBackgroundColor))
         .preferredColorScheme(store.preferredColorScheme)
+        .dropDestination(for: URL.self) { urls, _ in
+            store.handleIncomingURLs(urls)
+            return true
+        } isTargeted: { targeted in
+            isWindowDropTargeted = targeted
+        }
         .toolbar {
             ToolbarItem(placement: .navigation) {
                 HStack(spacing: 8) {
@@ -53,6 +81,11 @@ struct ContentView: View {
             }
 
             ToolbarItemGroup(placement: .primaryAction) {
+                SettingsLink {
+                    Label("Ajustes", systemImage: "gearshape")
+                }
+                .help("Abrir ajustes (⌘,)")
+
                 Button {
                     store.isAddContentPopoverPresented.toggle()
                 } label: {
@@ -61,7 +94,7 @@ struct ContentView: View {
                 .popover(isPresented: $store.isAddContentPopoverPresented, arrowEdge: .bottom) {
                     AddContentPopoverView(store: store)
                 }
-                .help("Añadir enlace de YouTube o archivo .vgm/.vgz")
+                .help("Añadir enlace de YouTube o archivo .vgm/.vgz (⌘N)")
             }
         }
         .sheet(isPresented: $store.isQueueSheetPresented) {
