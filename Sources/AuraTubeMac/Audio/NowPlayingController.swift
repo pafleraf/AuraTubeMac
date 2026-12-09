@@ -117,7 +117,7 @@ final class NowPlayingController {
         center.nowPlayingInfo = info
     }
 
-    private static func makeArtwork(from imageData: Data) -> MPMediaItemArtwork? {
+    nonisolated private static func makeArtwork(from imageData: Data) -> MPMediaItemArtwork? {
         guard let img = NSImage(data: imageData) else { return nil }
         let size = img.size
         guard size.width > 0 && size.height > 0 else { return nil }
@@ -126,41 +126,43 @@ final class NowPlayingController {
         }
     }
 
+    nonisolated private static func bindCommand(
+        _ command: MPRemoteCommand,
+        action: @escaping @Sendable (MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus
+    ) {
+        command.isEnabled = true
+        command.addTarget(handler: action)
+    }
+
     private func configureRemoteCommands() {
         let commandCenter = MPRemoteCommandCenter.shared()
 
-        commandCenter.playCommand.isEnabled = true
-        commandCenter.playCommand.addTarget { [weak self] _ in
+        Self.bindCommand(commandCenter.playCommand) { [weak self] _ in
             Task { @MainActor [weak self] in self?.handlers.onPlay() }
             return .success
         }
 
-        commandCenter.pauseCommand.isEnabled = true
-        commandCenter.pauseCommand.addTarget { [weak self] _ in
+        Self.bindCommand(commandCenter.pauseCommand) { [weak self] _ in
             Task { @MainActor [weak self] in self?.handlers.onPause() }
             return .success
         }
 
-        commandCenter.togglePlayPauseCommand.isEnabled = true
-        commandCenter.togglePlayPauseCommand.addTarget { [weak self] _ in
+        Self.bindCommand(commandCenter.togglePlayPauseCommand) { [weak self] _ in
             Task { @MainActor [weak self] in self?.handlers.onTogglePlayPause() }
             return .success
         }
 
-        commandCenter.nextTrackCommand.isEnabled = true
-        commandCenter.nextTrackCommand.addTarget { [weak self] _ in
+        Self.bindCommand(commandCenter.nextTrackCommand) { [weak self] _ in
             Task { @MainActor [weak self] in self?.handlers.onNextTrack() }
             return .success
         }
 
-        commandCenter.previousTrackCommand.isEnabled = true
-        commandCenter.previousTrackCommand.addTarget { [weak self] _ in
+        Self.bindCommand(commandCenter.previousTrackCommand) { [weak self] _ in
             Task { @MainActor [weak self] in self?.handlers.onPrevTrack() }
             return .success
         }
 
-        commandCenter.changePlaybackPositionCommand.isEnabled = true
-        commandCenter.changePlaybackPositionCommand.addTarget { [weak self] event in
+        Self.bindCommand(commandCenter.changePlaybackPositionCommand) { [weak self] event in
             guard let posEvent = event as? MPChangePlaybackPositionCommandEvent else {
                 return .commandFailed
             }
@@ -169,17 +171,15 @@ final class NowPlayingController {
             return .success
         }
 
-        commandCenter.skipBackwardCommand.isEnabled = true
         commandCenter.skipBackwardCommand.preferredIntervals = [10]
-        commandCenter.skipBackwardCommand.addTarget { [weak self] event in
+        Self.bindCommand(commandCenter.skipBackwardCommand) { [weak self] event in
             let offset = (event as? MPSkipIntervalCommandEvent)?.interval ?? 10
             Task { @MainActor [weak self] in self?.handlers.onSeekByDelta(-offset) }
             return .success
         }
 
-        commandCenter.skipForwardCommand.isEnabled = true
         commandCenter.skipForwardCommand.preferredIntervals = [10]
-        commandCenter.skipForwardCommand.addTarget { [weak self] event in
+        Self.bindCommand(commandCenter.skipForwardCommand) { [weak self] event in
             let offset = (event as? MPSkipIntervalCommandEvent)?.interval ?? 10
             Task { @MainActor [weak self] in self?.handlers.onSeekByDelta(offset) }
             return .success

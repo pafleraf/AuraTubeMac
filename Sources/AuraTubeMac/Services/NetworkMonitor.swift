@@ -14,7 +14,20 @@ final class NetworkMonitor {
 
     init() {
         self.monitor = NWPathMonitor()
-        monitor.pathUpdateHandler = { [weak self] path in
+        Self.startMonitor(monitor, on: queue) { [weak self] online, desc in
+            Task { @MainActor [weak self] in
+                self?.isOnline = online
+                self?.interfaceDescription = desc
+            }
+        }
+    }
+
+    nonisolated private static func startMonitor(
+        _ monitor: NWPathMonitor,
+        on queue: DispatchQueue,
+        onUpdate: @escaping @Sendable (Bool, String) -> Void
+    ) {
+        monitor.pathUpdateHandler = { path in
             let online = path.status == .satisfied
             let desc: String
             if !online {
@@ -28,11 +41,7 @@ final class NetworkMonitor {
             } else {
                 desc = "Conectado"
             }
-
-            Task { @MainActor [weak self] in
-                self?.isOnline = online
-                self?.interfaceDescription = desc
-            }
+            onUpdate(online, desc)
         }
         monitor.start(queue: queue)
     }

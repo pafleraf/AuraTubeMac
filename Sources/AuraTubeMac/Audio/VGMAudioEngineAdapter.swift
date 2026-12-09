@@ -234,7 +234,7 @@ final class VGMAudioEngineAdapter: AudioPlaybackAdapter {
         startFrameOffset = startFrame
 
         playerNode.stop()
-        playerNode.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
+        Self.scheduleBuffer(buffer, on: playerNode) { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self, self.playbackGeneration == activeGeneration else { return }
                 self.stopProgressLoop()
@@ -274,6 +274,16 @@ final class VGMAudioEngineAdapter: AudioPlaybackAdapter {
     private func stopProgressLoop() {
         progressTask?.cancel()
         progressTask = nil
+    }
+
+    nonisolated private static func scheduleBuffer(
+        _ buffer: AVAudioPCMBuffer,
+        on playerNode: AVAudioPlayerNode,
+        completion: @escaping @Sendable () -> Void
+    ) {
+        playerNode.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { _ in
+            completion()
+        }
     }
 
     private func updateState(_ next: AdapterPlaybackState) {
