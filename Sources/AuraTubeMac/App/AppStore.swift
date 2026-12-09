@@ -2,8 +2,14 @@ import Foundation
 import Observation
 import AuraTubeCore
 
+struct AppToastMessage: Equatable, Identifiable {
+    let id = UUID()
+    let text: String
+    let isError: Bool
+}
+
 /// Root observable application state container for AuraTube macOS.
-/// Coordinates Library, Persistence, Network services, Backup, and upcoming PlaybackEngine.
+/// Coordinates Library, Persistence, Network services, Dual PlaybackEngine, and Backup.
 @MainActor
 @Observable
 final class AppStore {
@@ -13,30 +19,38 @@ final class AppStore {
     let metadataService: YouTubeMetadataService
     let channelFeedService: YouTubeChannelFeedService
     let networkMonitor: NetworkMonitor
+    let playback: PlaybackEngine
 
     var state: PersistedAppState
     var selectedPlaylistId: String?
     var isResolvingURL: Bool = false
+    var isParsingVGM: Bool = false
     var isSubscribingChannel: Bool = false
     var isRefreshingFeed: Bool = false
-    var statusMessage: String = "Fase 2 lista · Servicios nativos de YouTube y NWPathMonitor activos"
+    var toast: AppToastMessage?
+    var statusMessage: String = "Fase 3 lista · Motor dual (YouTube WKWebView + VGM AVAudioEngine) y Now Playing activos"
 
     private var saveTask: Task<Void, Never>?
+    private var toastTask: Task<Void, Never>?
 
     init(
         persistence: LocalPersistenceStore = LocalPersistenceStore(),
         metadataService: YouTubeMetadataService = YouTubeMetadataService(),
         channelFeedService: YouTubeChannelFeedService = YouTubeChannelFeedService(),
-        networkMonitor: NetworkMonitor = NetworkMonitor()
+        networkMonitor: NetworkMonitor = NetworkMonitor(),
+        playback: PlaybackEngine = PlaybackEngine()
     ) {
         self.persistence = persistence
         self.metadataService = metadataService
         self.channelFeedService = channelFeedService
         self.networkMonitor = networkMonitor
+        self.playback = playback
 
         let loaded = persistence.loadState()
         self.state = loaded
         self.selectedPlaylistId = loaded.playlists.first?.id
+
+        attachPlaybackCallbacks()
     }
 
     var isOnline: Bool {
@@ -47,6 +61,16 @@ final class AppStore {
         guard !state.queue.isEmpty else { return nil }
         let idx = max(0, min(state.currentIndex, state.queue.count - 1))
         return state.queue[idx]
+    }
+
+    func notify(_ text: String, isError: Bool = false) {
+        toastTask?.cancel()
+        toast = AppToastMessage(text: text, isError: isError)
+        toastTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 3_500_000_000)
+            guard !Task.isCancelled else { return }
+            self?.toast = nil
+        }
     }
 
     func scheduleSave(debounceNanoseconds: UInt64 = 300_000_000) {
@@ -62,6 +86,7 @@ final class AppStore {
 
     func saveImmediately() {
         saveTask?.cancel()
+        playback.flushDailyListeningStats()
         try? persistence.saveState(state)
     }
 
@@ -69,6 +94,55 @@ final class AppStore {
         isResolvingURL = true
         defer { isResolvingURL = false }
         return try await metadataService.resolveTrack(from: urlOrID)
+    }
+
+    func importVGMFiles(urls: [URL], playImmediately: Bool = true) async {
+        let vgmURLs = urls.filter { ["vgm", "vgz"].contains($0.pathExtension.lowercased()) }
+        guard !vgmURLs.isEmpty else {
+            notify("Selecciona un archivo con extensión .vgm o .vgz", isError: true)
+            return
+        }
+
+        isParsingVGM = true
+        defer { isParsingVGM = false }
+
+        let cacheDir = persistence.vgmCacheDirectoryURL
+        do {
+            let parsedTracks: [Track] = try await Task.detached(priority: .userInitiated) {
+                var results: [Track] = []
+                for url in vgmURLs {
+                    let didAccess = url.startAccessingSecurityScopedResource()
+                    defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
+                    let parsed = try VGMParser.importAndCacheFile(from: url, cacheDirectoryURL: cacheDir)
+                    results.append(parsed.track)
+                }
+                return results
+            }.value
+
+            guard let first = parsedTracks.first else { return }
+            if playImmediately {
+                state.queue = LibraryDomain.prependTracksToQueue(state.queue, incoming: parsedTracks)
+                state.currentIndex = 0
+                scheduleSave()
+                playback.startTrack(first, autoPlay: true, resumePosition: 0)
+                notify(
+                    parsedTracks.count == 1
+                        ? "Reproduciendo: \(first.title)"
+                        : "\(parsedTracks.count) pistas VGM cargadas"
+                )
+            } else {
+                let res = LibraryDomain.appendTracksToQueue(state.queue, incoming: parsedTracks, replaceExisting: true)
+                state.queue = res.queue
+                scheduleSave()
+                notify(
+                    parsedTracks.count == 1
+                        ? "Añadido a la cola: \(first.title)"
+                        : "\(parsedTracks.count) archivos VGM añadidos a la cola"
+                )
+            }
+        } catch {
+            notify(error.localizedDescription, isError: true)
+        }
     }
 
     @discardableResult
@@ -140,5 +214,63 @@ final class AppStore {
         }
         saveImmediately()
         return result.summaryMessage
+    }
+
+    private func attachPlaybackCallbacks() {
+        playback.attach(
+            initialPlaybackRate: state.playbackRate,
+            initialRepeatMode: state.repeatMode,
+            initialCompressor: state.compressorSettings,
+            callbacks: .init(
+                currentQueue: { [weak self] in self?.state.queue ?? [] },
+                currentIndex: { [weak self] in self?.state.currentIndex ?? 0 },
+                setCurrentIndex: { [weak self] idx in
+                    self?.state.currentIndex = idx
+                    self?.scheduleSave()
+                },
+                savedPosition: { [weak self] vid in self?.state.savedPositions[vid] },
+                saveTrackPosition: { [weak self] vid, sec in
+                    guard let self else { return }
+                    if self.state.savedPositions[vid] != sec {
+                        self.state.savedPositions[vid] = sec
+                        self.scheduleSave(debounceNanoseconds: 400_000_000)
+                    }
+                },
+                recordHistory: { [weak self] track, pos in
+                    guard let self else { return }
+                    self.state.seenEpisodes[track.videoId] = true
+                    self.state.history = LibraryDomain.recordTrackInHistory(
+                        self.state.history,
+                        track: track,
+                        positionSec: pos
+                    )
+                    self.scheduleSave()
+                },
+                markEpisodeSeen: { [weak self] vid in
+                    guard let self else { return }
+                    if self.state.seenEpisodes[vid] != true {
+                        self.state.seenEpisodes[vid] = true
+                        self.scheduleSave()
+                    }
+                },
+                addDailyListeningSeconds: { [weak self] dateKey, delta in
+                    guard let self, delta > 0 else { return }
+                    var updated = self.state.dailyListeningSeconds
+                    updated[dateKey] = (updated[dateKey] ?? 0) + delta
+                    self.state.dailyListeningSeconds = LibraryDomain.pruneDailyListeningRecord(updated)
+                    self.scheduleSave(debounceNanoseconds: 500_000_000)
+                },
+                persistSettings: { [weak self] rate, repeatMode, compressor in
+                    guard let self else { return }
+                    self.state.playbackRate = rate
+                    self.state.repeatMode = repeatMode
+                    self.state.compressorSettings = compressor
+                    self.scheduleSave(debounceNanoseconds: 150_000_000)
+                },
+                notify: { [weak self] text, isError in
+                    self?.notify(text, isError: isError)
+                }
+            )
+        )
     }
 }

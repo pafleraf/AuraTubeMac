@@ -10,9 +10,14 @@
 		032E5F5505D3F3C050AD2288 /* AuraTubeCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9547689CE18B7871D5CF048D /* AuraTubeCore */; };
 		0AAAB55EC42B819E3E73E67E /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F908EB8603ADDF5659A3988D /* AppStore.swift */; };
 		0C41094869A1F704AFD6EA4F /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 473F7DB4F9079F64BA93A755 /* ContentView.swift */; };
+		6853725E74EFCDA4F27F5948 /* VGMAudioEngineAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A48C41756DA1075CB3B825D9 /* VGMAudioEngineAdapter.swift */; };
 		7D7E1B5639819EA570AA7334 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 55CFAA98E44E00674D0E2BE4 /* Assets.xcassets */; };
+		910CBDA8F7B5C511749B2A6D /* PlaybackEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D6024DA77780BBE7E0360B7 /* PlaybackEngine.swift */; };
+		93745414D021A58BF58B7B0A /* LocalLoopbackBridgeServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A154B44533C7F3415339452 /* LocalLoopbackBridgeServer.swift */; };
 		94FC6FECCA43056E05E647F3 /* AuraTubeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C8EBC9579E1E482AF147F04 /* AuraTubeApp.swift */; };
+		9C290AF06C3F678E70A2AD9D /* YouTubeWKBridgeAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F819F84E875A8BA8FB169620 /* YouTubeWKBridgeAdapter.swift */; };
 		B9D74F17E6615704F5938B0F /* NetworkMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 194E09A6B913CCB6B2E1B10C /* NetworkMonitor.swift */; };
+		FA2852EEF5D6DEDCF02DE579 /* NowPlayingController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEB6362E2032B7FB319353FE /* NowPlayingController.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -21,8 +26,13 @@
 		3C8EBC9579E1E482AF147F04 /* AuraTubeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuraTubeApp.swift; sourceTree = "<group>"; };
 		473F7DB4F9079F64BA93A755 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		55CFAA98E44E00674D0E2BE4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		7D6024DA77780BBE7E0360B7 /* PlaybackEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackEngine.swift; sourceTree = "<group>"; };
+		8A154B44533C7F3415339452 /* LocalLoopbackBridgeServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalLoopbackBridgeServer.swift; sourceTree = "<group>"; };
+		A48C41756DA1075CB3B825D9 /* VGMAudioEngineAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VGMAudioEngineAdapter.swift; sourceTree = "<group>"; };
+		F819F84E875A8BA8FB169620 /* YouTubeWKBridgeAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeWKBridgeAdapter.swift; sourceTree = "<group>"; };
 		F908EB8603ADDF5659A3988D /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
 		FA1F894CA7F88654BB6309D5 /* AuraTubeCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = AuraTubeCore; path = Packages/AuraTubeCore; sourceTree = SOURCE_ROOT; };
+		FEB6362E2032B7FB319353FE /* NowPlayingController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingController.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -43,6 +53,18 @@
 				55CFAA98E44E00674D0E2BE4 /* Assets.xcassets */,
 			);
 			path = Resources;
+			sourceTree = "<group>";
+		};
+		2016FAD09C28D06CD61DAAF9 /* Audio */ = {
+			isa = PBXGroup;
+			children = (
+				8A154B44533C7F3415339452 /* LocalLoopbackBridgeServer.swift */,
+				FEB6362E2032B7FB319353FE /* NowPlayingController.swift */,
+				7D6024DA77780BBE7E0360B7 /* PlaybackEngine.swift */,
+				A48C41756DA1075CB3B825D9 /* VGMAudioEngineAdapter.swift */,
+				F819F84E875A8BA8FB169620 /* YouTubeWKBridgeAdapter.swift */,
+			);
+			path = Audio;
 			sourceTree = "<group>";
 		};
 		6BF6AF551EDBDF53248EEDD6 /* Views */ = {
@@ -83,6 +105,7 @@
 			isa = PBXGroup;
 			children = (
 				97598ABC02EB956FEF4597E4 /* App */,
+				2016FAD09C28D06CD61DAAF9 /* Audio */,
 				172885B755B03B5D8ADEF2FF /* Resources */,
 				7F6086E5C6B04FBBDE4046DE /* Services */,
 				6BF6AF551EDBDF53248EEDD6 /* Views */,
@@ -186,7 +209,12 @@
 				0AAAB55EC42B819E3E73E67E /* AppStore.swift in Sources */,
 				94FC6FECCA43056E05E647F3 /* AuraTubeApp.swift in Sources */,
 				0C41094869A1F704AFD6EA4F /* ContentView.swift in Sources */,
+				93745414D021A58BF58B7B0A /* LocalLoopbackBridgeServer.swift in Sources */,
 				B9D74F17E6615704F5938B0F /* NetworkMonitor.swift in Sources */,
+				FA2852EEF5D6DEDCF02DE579 /* NowPlayingController.swift in Sources */,
+				910CBDA8F7B5C511749B2A6D /* PlaybackEngine.swift in Sources */,
+				6853725E74EFCDA4F27F5948 /* VGMAudioEngineAdapter.swift in Sources */,
+				9C290AF06C3F678E70A2AD9D /* YouTubeWKBridgeAdapter.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
