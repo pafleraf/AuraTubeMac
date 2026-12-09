@@ -12,9 +12,11 @@
 		0C41094869A1F704AFD6EA4F /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 473F7DB4F9079F64BA93A755 /* ContentView.swift */; };
 		7D7E1B5639819EA570AA7334 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 55CFAA98E44E00674D0E2BE4 /* Assets.xcassets */; };
 		94FC6FECCA43056E05E647F3 /* AuraTubeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C8EBC9579E1E482AF147F04 /* AuraTubeApp.swift */; };
+		B9D74F17E6615704F5938B0F /* NetworkMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 194E09A6B913CCB6B2E1B10C /* NetworkMonitor.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		194E09A6B913CCB6B2E1B10C /* NetworkMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkMonitor.swift; sourceTree = "<group>"; };
 		29E34171E85BA45CE8242DC4 /* AuraTube.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AuraTube.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		3C8EBC9579E1E482AF147F04 /* AuraTubeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuraTubeApp.swift; sourceTree = "<group>"; };
 		473F7DB4F9079F64BA93A755 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -51,6 +53,14 @@
 			path = Views;
 			sourceTree = "<group>";
 		};
+		7F6086E5C6B04FBBDE4046DE /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				194E09A6B913CCB6B2E1B10C /* NetworkMonitor.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
 		97598ABC02EB956FEF4597E4 /* App */ = {
 			isa = PBXGroup;
 			children = (
@@ -74,6 +84,7 @@
 			children = (
 				97598ABC02EB956FEF4597E4 /* App */,
 				172885B755B03B5D8ADEF2FF /* Resources */,
+				7F6086E5C6B04FBBDE4046DE /* Services */,
 				6BF6AF551EDBDF53248EEDD6 /* Views */,
 			);
 			name = AuraTubeMac;
@@ -175,6 +186,7 @@
 				0AAAB55EC42B819E3E73E67E /* AppStore.swift in Sources */,
 				94FC6FECCA43056E05E647F3 /* AuraTubeApp.swift in Sources */,
 				0C41094869A1F704AFD6EA4F /* ContentView.swift in Sources */,
+				B9D74F17E6615704F5938B0F /* NetworkMonitor.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
