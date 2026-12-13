@@ -56,21 +56,14 @@ struct ContentView: View {
             isWindowDropTargeted = targeted
         }
         .toolbar {
-            ToolbarItem(placement: .navigation) {
-                HStack(spacing: 8) {
-                    Image(systemName: "opticaldisc")
-                        .foregroundStyle(Color.accentColor)
-                    Text(store.appName)
-                        .font(.headline)
-
-                    if !store.isOnline {
-                        Label("Sin conexión", systemImage: "wifi.slash")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.red)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(Capsule().fill(Color.red.opacity(0.14)))
-                    }
+            if !store.isOnline {
+                ToolbarItem(placement: .navigation) {
+                    Label("Sin conexión", systemImage: "wifi.slash")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.red)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(Color.red.opacity(0.14)))
                 }
             }
 
