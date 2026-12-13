@@ -7,12 +7,6 @@ struct ContentView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            // Persistent hidden 1x1 WKWebView keeping YouTube IFrame audio bridge active
-            YouTubeBridgeHostView(adapter: store.playback.youtubeAdapter)
-                .frame(width: 1, height: 1)
-                .opacity(0.01)
-                .allowsHitTesting(false)
-
             // Dual-column resizable macOS Workspace Split
             HSplitView {
                 PlayerStageView(store: store)

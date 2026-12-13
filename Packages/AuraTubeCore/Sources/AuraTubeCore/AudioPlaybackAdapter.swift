@@ -2,6 +2,7 @@ import Foundation
 
 /// Identifies which playback adapter handles a given audio source.
 public enum PlaybackAdapterKind: String, Codable, Sendable, Equatable {
+    case youtubeNativeAVPlayer = "youtube-native-avplayer"
     case youtubeWebBridge = "youtube-web-bridge"
     case localVgm = "local-vgm"
 }

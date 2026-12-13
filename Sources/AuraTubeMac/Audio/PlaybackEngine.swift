@@ -2,8 +2,11 @@ import Foundation
 import Observation
 import AuraTubeCore
 
-/// Unified dual-adapter playback orchestrator coordinating YouTube WKWebView bridge,
-/// native VGM AVAudioEngine, Sleep Timer (5s fade-out), Loudness Normalizer, daily stats, and macOS Now Playing.
+/// Unified multi-adapter playback orchestrator coordinating:
+/// 1. Native YouTube (`yt-dlp` + `AVPlayer` + `CoreAudioDynamicsTap` DSP)
+/// 2. Fallback YouTube (`WKWebView` + IFrame API in permanent offscreen window)
+/// 3. Native VGM/VGZ (`AVAudioEngine` + `DynamicsProcessor` DSP)
+/// Plus Sleep Timer (5s fade-out), live dB gain reduction telemetry, daily stats, and macOS Now Playing.
 @MainActor
 @Observable
 final class PlaybackEngine {
@@ -16,10 +19,18 @@ final class PlaybackEngine {
         var recordHistory: (Track, Double) -> Void
         var markEpisodeSeen: (String) -> Void
         var addDailyListeningSeconds: (String, Int) -> Void
-        var persistSettings: (_ playbackRate: Double, _ repeatMode: RepeatMode, _ compressor: DynamicCompressorSettings) -> Void
+        var persistSettings: (
+            _ playbackRate: Double,
+            _ repeatMode: RepeatMode,
+            _ compressor: DynamicCompressorSettings,
+            _ youtubeEngineMode: YouTubeEngineMode,
+            _ ytDlpCustomPath: String?
+        ) -> Void
         var notify: (String, Bool) -> Void
     }
 
+    let ytDlpResolver: YtDlpResolver
+    let nativeYouTubeAdapter: YouTubeNativeAVPlayerAdapter
     let youtubeAdapter: YouTubeWKBridgeAdapter
     let vgmAdapter: VGMAudioEngineAdapter
 
@@ -29,12 +40,17 @@ final class PlaybackEngine {
     private(set) var duration: TimeInterval = 0
     private(set) var activeAdapterKind: PlaybackAdapterKind?
     private(set) var audioQuality: AudioQualityEstimate = .fromYouTubeQuality("hd1080")
+    private(set) var liveGainReductionDb: Double = 0.0
+    private(set) var ytDlpStatus: YtDlpStatus = .notFound
+    private(set) var isCheckingYtDlp: Bool = false
 
     var volume: Double = 1.0
     var isMuted: Bool = false
     var playbackRate: Double = 1.0
     var repeatMode: RepeatMode = .off
     var compressorSettings: DynamicCompressorSettings = .default
+    var youtubeEngineMode: YouTubeEngineMode = .auto
+    var ytDlpCustomPath: String?
 
     // Sleep Timer state
     private(set) var sleepRemainingSec: Int?
@@ -45,17 +61,24 @@ final class PlaybackEngine {
     private var loadedTrackID: String?
     private var lastSavedSec: Int = -1
     private var trackRampScale: Double = 1.0
+    private var playbackSessionID: Int = 0
+    private var activeStartPosition: TimeInterval = 0
 
+    private var startTask: Task<Void, Never>?
     private var rampTask: Task<Void, Never>?
     private var sleepTimerTask: Task<Void, Never>?
     private var listeningStatsTask: Task<Void, Never>?
+    private var telemetryTask: Task<Void, Never>?
     private var pendingStatsDateKey: String = TimeFormatting.localDateKey()
     private var pendingStatsSeconds: Int = 0
 
     init(
+        ytDlpResolver: YtDlpResolver = YtDlpResolver(),
         youtubeAdapter: YouTubeWKBridgeAdapter = YouTubeWKBridgeAdapter(),
         vgmAdapter: VGMAudioEngineAdapter = VGMAudioEngineAdapter()
     ) {
+        self.ytDlpResolver = ytDlpResolver
+        self.nativeYouTubeAdapter = YouTubeNativeAVPlayerAdapter(resolver: ytDlpResolver)
         self.youtubeAdapter = youtubeAdapter
         self.vgmAdapter = vgmAdapter
         wireAdapters()
@@ -65,12 +88,18 @@ final class PlaybackEngine {
         initialPlaybackRate: Double,
         initialRepeatMode: RepeatMode,
         initialCompressor: DynamicCompressorSettings,
+        initialEngineMode: YouTubeEngineMode,
+        initialYtDlpPath: String?,
         callbacks: Callbacks
     ) {
         self.callbacks = callbacks
         self.playbackRate = PlaybackSpeedOptions.sanitized(initialPlaybackRate)
         self.repeatMode = initialRepeatMode
         self.compressorSettings = initialCompressor
+        self.youtubeEngineMode = initialEngineMode
+        self.ytDlpCustomPath = initialYtDlpPath
+
+        nativeYouTubeAdapter.updateCompressorSettings(initialCompressor)
         vgmAdapter.updateCompressorSettings(initialCompressor)
 
         self.nowPlayingController = NowPlayingController(
@@ -89,6 +118,11 @@ final class PlaybackEngine {
             duration = max(1, track.durationSeconds)
             currentTime = Double(callbacks.savedPosition(track.videoId) ?? 0)
             syncNowPlaying()
+        }
+
+        Task {
+            await ytDlpResolver.setCustomPath(initialYtDlpPath)
+            await refreshYtDlpStatus()
         }
     }
 
@@ -111,12 +145,58 @@ final class PlaybackEngine {
         return min(1.0, max(0.0, currentTime / dur))
     }
 
+    var activeEngineBadge: String {
+        if currentTrack?.isLocalVgmTrack == true || activeAdapterKind == .localVgm {
+            return "VGM · PCM 44.1 kHz"
+        }
+        switch activeAdapterKind {
+        case .youtubeNativeAVPlayer:
+            return "Nativo · \(audioQuality.codec) \(audioQuality.bitrateKbps) kbps"
+        case .youtubeWebBridge:
+            return "WebView · \(audioQuality.codec) \(audioQuality.bitrateKbps) kbps"
+        case .localVgm:
+            return "VGM · PCM 44.1 kHz"
+        case nil:
+            return ytDlpStatus.isAvailable && youtubeEngineMode != .webViewOnly
+                ? "Nativo (yt-dlp)"
+                : "WebView"
+        }
+    }
+
+    var usesRealCoreAudioDSP: Bool {
+        activeAdapterKind == .youtubeNativeAVPlayer || activeAdapterKind == .localVgm
+    }
+
     private var activeAdapter: (any AudioPlaybackAdapter)? {
         switch activeAdapterKind {
+        case .youtubeNativeAVPlayer: return nativeYouTubeAdapter
         case .youtubeWebBridge: return youtubeAdapter
         case .localVgm: return vgmAdapter
         case nil: return nil
         }
+    }
+
+    // MARK: - Engine Configuration & yt-dlp Diagnostics
+
+    func refreshYtDlpStatus() async {
+        isCheckingYtDlp = true
+        defer { isCheckingYtDlp = false }
+        ytDlpStatus = await ytDlpResolver.detectStatus()
+    }
+
+    func setYouTubeEngineMode(_ mode: YouTubeEngineMode) {
+        youtubeEngineMode = mode
+        persistSettings()
+        callbacks?.notify("Motor YouTube: \(mode.label)", false)
+    }
+
+    func setYtDlpCustomPath(_ path: String?) async {
+        let trimmed = path?.trimmingCharacters(in: .whitespacesAndNewlines)
+        ytDlpCustomPath = (trimmed?.isEmpty == false) ? trimmed : nil
+        await ytDlpResolver.setCustomPath(ytDlpCustomPath)
+        await ytDlpResolver.clearCache()
+        await refreshYtDlpStatus()
+        persistSettings()
     }
 
     // MARK: - Transport Controls
@@ -132,54 +212,181 @@ final class PlaybackEngine {
             isBuffering = false
             return
 
-        case .resolved(let source, let adapterKind):
+        case .resolved(let source, let baseKind):
+            startTask?.cancel()
+            playbackSessionID += 1
+            let sessionID = playbackSessionID
+
             let saved = callbacks?.savedPosition(track.videoId) ?? 0
             let startPos = resumePosition ?? Double(saved)
+            activeStartPosition = startPos
             lastSavedSec = -1
             loadedTrackID = track.videoId
             currentTime = startPos
             duration = max(1, track.durationSeconds)
             isBuffering = autoPlay
             isPlaying = autoPlay
+            liveGainReductionDb = 0.0
 
-            Task {
-                // Stop the inactive adapter cleanly before switching
-                if adapterKind == .localVgm {
-                    await youtubeAdapter.stop()
-                } else {
-                    await vgmAdapter.stop()
+            startTask = Task {
+                // Stop all adapters cleanly before starting the chosen one
+                await stopAllAdapters()
+                guard playbackSessionID == sessionID, !Task.isCancelled else { return }
+
+                if baseKind == .localVgm {
+                    await launchAdapter(
+                        vgmAdapter,
+                        kind: .localVgm,
+                        source: source,
+                        track: track,
+                        startPos: startPos,
+                        autoPlay: autoPlay,
+                        sessionID: sessionID
+                    )
+                    return
                 }
 
-                activeAdapterKind = adapterKind
-                let target: any AudioPlaybackAdapter = (adapterKind == .localVgm) ? vgmAdapter : youtubeAdapter
-                await target.setPlaybackRate(playbackRate)
-                await target.setMuted(isMuted)
+                // YouTube Track routing: Auto / NativeOnly / WebViewOnly
+                switch youtubeEngineMode {
+                case .webViewOnly:
+                    await launchAdapter(
+                        youtubeAdapter,
+                        kind: .youtubeWebBridge,
+                        source: source,
+                        track: track,
+                        startPos: startPos,
+                        autoPlay: autoPlay,
+                        sessionID: sessionID
+                    )
 
-                if adapterKind == .youtubeWebBridge {
-                    startCrossTrackRampIfNeeded(autoPlay: autoPlay)
-                    await applyEffectiveVolumes()
-                } else {
-                    vgmAdapter.updateCompressorSettings(compressorSettings)
-                    await applyEffectiveVolumes()
-                }
+                case .nativeOnly:
+                    await launchAdapter(
+                        nativeYouTubeAdapter,
+                        kind: .youtubeNativeAVPlayer,
+                        source: source,
+                        track: track,
+                        startPos: startPos,
+                        autoPlay: autoPlay,
+                        sessionID: sessionID
+                    )
 
-                do {
-                    try await target.load(sourceIdentifier: source, startAt: startPos, autoPlay: autoPlay)
-                    if autoPlay {
-                        callbacks?.recordHistory(track, startPos)
-                        startListeningStatsLoop()
-                        startSleepCountdownIfNeeded()
-                    } else {
-                        stopListeningStatsLoop()
+                case .auto:
+                    if !ytDlpStatus.isAvailable {
+                        // Quick re-check once in case user just installed yt-dlp via Homebrew
+                        await refreshYtDlpStatus()
                     }
-                    syncNowPlaying()
-                } catch {
-                    isPlaying = false
-                    isBuffering = false
-                    callbacks?.notify(error.localizedDescription, true)
+                    guard playbackSessionID == sessionID, !Task.isCancelled else { return }
+
+                    if ytDlpStatus.isAvailable {
+                        let ok = await launchAdapter(
+                            nativeYouTubeAdapter,
+                            kind: .youtubeNativeAVPlayer,
+                            source: source,
+                            track: track,
+                            startPos: startPos,
+                            autoPlay: autoPlay,
+                            sessionID: sessionID,
+                            suppressErrorNotification: true
+                        )
+                        if !ok && playbackSessionID == sessionID && !Task.isCancelled {
+                            await fallbackToWebView(
+                                source: source,
+                                track: track,
+                                startPos: startPos,
+                                autoPlay: autoPlay,
+                                sessionID: sessionID
+                            )
+                        }
+                    } else {
+                        await launchAdapter(
+                            youtubeAdapter,
+                            kind: .youtubeWebBridge,
+                            source: source,
+                            track: track,
+                            startPos: startPos,
+                            autoPlay: autoPlay,
+                            sessionID: sessionID
+                        )
+                    }
                 }
             }
         }
+    }
+
+    @discardableResult
+    private func launchAdapter(
+        _ target: any AudioPlaybackAdapter,
+        kind: PlaybackAdapterKind,
+        source: String,
+        track: Track,
+        startPos: TimeInterval,
+        autoPlay: Bool,
+        sessionID: Int,
+        suppressErrorNotification: Bool = false
+    ) async -> Bool {
+        activeAdapterKind = kind
+        await target.setPlaybackRate(playbackRate)
+        await target.setMuted(isMuted)
+
+        if kind == .youtubeWebBridge {
+            startCrossTrackRampIfNeeded(autoPlay: autoPlay)
+        } else {
+            trackRampScale = 1.0
+            nativeYouTubeAdapter.updateCompressorSettings(compressorSettings)
+            vgmAdapter.updateCompressorSettings(compressorSettings)
+        }
+        await applyEffectiveVolumes()
+
+        do {
+            try await target.load(sourceIdentifier: source, startAt: startPos, autoPlay: autoPlay)
+            guard playbackSessionID == sessionID, !Task.isCancelled else { return false }
+            if autoPlay {
+                callbacks?.recordHistory(track, startPos)
+                startListeningStatsLoop()
+                startSleepCountdownIfNeeded()
+                startTelemetryLoopIfNeeded()
+            } else {
+                stopListeningStatsLoop()
+                stopTelemetryLoop()
+            }
+            syncNowPlaying()
+            return true
+        } catch {
+            guard playbackSessionID == sessionID, !Task.isCancelled else { return false }
+            if !suppressErrorNotification {
+                isPlaying = false
+                isBuffering = false
+                callbacks?.notify(error.localizedDescription, true)
+            }
+            return false
+        }
+    }
+
+    private func fallbackToWebView(
+        source: String,
+        track: Track,
+        startPos: TimeInterval,
+        autoPlay: Bool,
+        sessionID: Int
+    ) async {
+        await nativeYouTubeAdapter.stop()
+        guard playbackSessionID == sessionID, !Task.isCancelled else { return }
+        _ = await launchAdapter(
+            youtubeAdapter,
+            kind: .youtubeWebBridge,
+            source: source,
+            track: track,
+            startPos: startPos,
+            autoPlay: autoPlay,
+            sessionID: sessionID,
+            suppressErrorNotification: false
+        )
+    }
+
+    private func stopAllAdapters() async {
+        await nativeYouTubeAdapter.stop()
+        await youtubeAdapter.stop()
+        await vgmAdapter.stop()
     }
 
     func playTrack(at index: Int, autoPlay: Bool = true, resumePosition: TimeInterval? = nil) {
@@ -208,6 +415,7 @@ final class PlaybackEngine {
         callbacks?.recordHistory(track, currentTime)
         startListeningStatsLoop()
         startSleepCountdownIfNeeded()
+        startTelemetryLoopIfNeeded()
         Task {
             await applyEffectiveVolumes()
             await activeAdapter?.play()
@@ -220,6 +428,7 @@ final class PlaybackEngine {
         isBuffering = false
         stopListeningStatsLoop()
         stopSleepCountdownLoop()
+        stopTelemetryLoop()
         Task {
             await activeAdapter?.pause()
             syncNowPlaying()
@@ -280,6 +489,7 @@ final class PlaybackEngine {
         playbackRate = sanitized
         persistSettings()
         Task {
+            await nativeYouTubeAdapter.setPlaybackRate(sanitized)
             await youtubeAdapter.setPlaybackRate(sanitized)
             await vgmAdapter.setPlaybackRate(sanitized)
             syncNowPlaying()
@@ -304,6 +514,7 @@ final class PlaybackEngine {
             isMuted = false
         }
         Task {
+            await nativeYouTubeAdapter.setMuted(isMuted)
             await youtubeAdapter.setMuted(isMuted)
             await vgmAdapter.setMuted(isMuted)
             await applyEffectiveVolumes()
@@ -313,6 +524,7 @@ final class PlaybackEngine {
     func toggleMute() {
         isMuted.toggle()
         Task {
+            await nativeYouTubeAdapter.setMuted(isMuted)
             await youtubeAdapter.setMuted(isMuted)
             await vgmAdapter.setMuted(isMuted)
             await applyEffectiveVolumes()
@@ -321,8 +533,14 @@ final class PlaybackEngine {
 
     func updateCompressorSettings(_ next: DynamicCompressorSettings) {
         compressorSettings = next
+        nativeYouTubeAdapter.updateCompressorSettings(next)
         vgmAdapter.updateCompressorSettings(next)
         persistSettings()
+        if next.enabled && isPlaying {
+            startTelemetryLoopIfNeeded()
+        } else {
+            stopTelemetryLoop()
+        }
         Task {
             await applyEffectiveVolumes()
         }
@@ -366,21 +584,35 @@ final class PlaybackEngine {
     // MARK: - Internal Wiring & Helpers
 
     private func wireAdapters() {
+        nativeYouTubeAdapter.onStateChange = { [weak self] nextState in
+            guard let self, self.activeAdapterKind == .youtubeNativeAVPlayer else { return }
+            self.handleAdapterStateChange(nextState, from: .youtubeNativeAVPlayer)
+        }
+        nativeYouTubeAdapter.onProgress = { [weak self] progress in
+            guard let self, self.activeAdapterKind == .youtubeNativeAVPlayer else { return }
+            self.handleAdapterProgress(progress)
+        }
+        nativeYouTubeAdapter.onQualityChange = { [weak self] estimate in
+            guard let self, self.activeAdapterKind == .youtubeNativeAVPlayer else { return }
+            self.audioQuality = estimate
+        }
+
         youtubeAdapter.onStateChange = { [weak self] nextState in
             guard let self, self.activeAdapterKind == .youtubeWebBridge else { return }
-            self.handleAdapterStateChange(nextState)
+            self.handleAdapterStateChange(nextState, from: .youtubeWebBridge)
         }
         youtubeAdapter.onProgress = { [weak self] progress in
             guard let self, self.activeAdapterKind == .youtubeWebBridge else { return }
             self.handleAdapterProgress(progress)
         }
         youtubeAdapter.onQualityChange = { [weak self] estimate in
-            self?.audioQuality = estimate
+            guard let self, self.activeAdapterKind == .youtubeWebBridge else { return }
+            self.audioQuality = estimate
         }
 
         vgmAdapter.onStateChange = { [weak self] nextState in
             guard let self, self.activeAdapterKind == .localVgm else { return }
-            self.handleAdapterStateChange(nextState)
+            self.handleAdapterStateChange(nextState, from: .localVgm)
         }
         vgmAdapter.onProgress = { [weak self] progress in
             guard let self, self.activeAdapterKind == .localVgm else { return }
@@ -388,7 +620,7 @@ final class PlaybackEngine {
         }
     }
 
-    private func handleAdapterStateChange(_ nextState: AdapterPlaybackState) {
+    private func handleAdapterStateChange(_ nextState: AdapterPlaybackState, from kind: PlaybackAdapterKind) {
         switch nextState {
         case .idle:
             isBuffering = false
@@ -399,21 +631,43 @@ final class PlaybackEngine {
             isPlaying = true
             startListeningStatsLoop()
             startSleepCountdownIfNeeded()
+            startTelemetryLoopIfNeeded()
             syncNowPlaying()
         case .paused:
             isBuffering = false
             isPlaying = false
             stopListeningStatsLoop()
             stopSleepCountdownLoop()
+            stopTelemetryLoop()
             syncNowPlaying()
         case .ended:
             isBuffering = false
             handleTrackEnded()
         case .failed(let message):
+            // Automatic silent fallback from native AVPlayer to WKWebView in `.auto` mode
+            if kind == .youtubeNativeAVPlayer,
+               youtubeEngineMode == .auto,
+               let track = currentTrack,
+               !track.isLocalVgmTrack {
+                let sessionID = playbackSessionID
+                let resumeAt = max(currentTime, activeStartPosition)
+                Task {
+                    await fallbackToWebView(
+                        source: track.videoId,
+                        track: track,
+                        startPos: resumeAt,
+                        autoPlay: true,
+                        sessionID: sessionID
+                    )
+                }
+                return
+            }
+
             isBuffering = false
             isPlaying = false
             stopListeningStatsLoop()
             stopSleepCountdownLoop()
+            stopTelemetryLoop()
             callbacks?.notify(message, true)
             syncNowPlaying()
         }
@@ -485,11 +739,49 @@ final class PlaybackEngine {
             settings: compressorSettings
         ) * trackRampScale
 
-        let ytVolume = max(0, min(1, volume * fadeScale * normScale))
-        let vgmVolume = max(0, min(1, volume * fadeScale))
+        let webViewVolume = max(0, min(1, volume * fadeScale * normScale))
+        let dspVolume = max(0, min(1, volume * fadeScale))
 
-        await youtubeAdapter.setVolume(ytVolume)
-        await vgmAdapter.setVolume(vgmVolume)
+        await nativeYouTubeAdapter.setVolume(dspVolume)
+        await youtubeAdapter.setVolume(webViewVolume)
+        await vgmAdapter.setVolume(dspVolume)
+    }
+
+    private func startTelemetryLoopIfNeeded() {
+        guard compressorSettings.enabled, isPlaying else {
+            stopTelemetryLoop()
+            return
+        }
+        guard telemetryTask == nil else { return }
+
+        telemetryTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 250_000_000)
+                guard let self, !Task.isCancelled, self.isPlaying, self.compressorSettings.enabled else { break }
+                switch self.activeAdapterKind {
+                case .youtubeNativeAVPlayer:
+                    self.liveGainReductionDb = self.nativeYouTubeAdapter.currentGainReductionDb()
+                case .localVgm:
+                    self.liveGainReductionDb = self.vgmAdapter.currentGainReductionDb()
+                case .youtubeWebBridge:
+                    let normScale = PlaybackDomain.computeTrackNormalizationScale(
+                        track: self.currentTrack,
+                        settings: self.compressorSettings
+                    )
+                    self.liveGainReductionDb = normScale < 0.99 ? (20.0 * log10(normScale)) : 0.0
+                case nil:
+                    self.liveGainReductionDb = 0.0
+                }
+            }
+            self?.liveGainReductionDb = 0.0
+            self?.telemetryTask = nil
+        }
+    }
+
+    private func stopTelemetryLoop() {
+        telemetryTask?.cancel()
+        telemetryTask = nil
+        liveGainReductionDb = 0.0
     }
 
     private func startSleepCountdownIfNeeded() {
@@ -552,7 +844,13 @@ final class PlaybackEngine {
     }
 
     private func persistSettings() {
-        callbacks?.persistSettings(playbackRate, repeatMode, compressorSettings)
+        callbacks?.persistSettings(
+            playbackRate,
+            repeatMode,
+            compressorSettings,
+            youtubeEngineMode,
+            ytDlpCustomPath
+        )
     }
 
     private func syncNowPlaying() {

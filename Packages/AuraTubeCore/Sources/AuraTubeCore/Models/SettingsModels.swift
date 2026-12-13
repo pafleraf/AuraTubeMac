@@ -6,6 +6,75 @@ public enum ThemeMode: String, Codable, Sendable, Equatable, CaseIterable {
     case system
 }
 
+public enum YouTubeEngineMode: String, Codable, Sendable, Equatable, CaseIterable {
+    case auto
+    case nativeOnly
+    case webViewOnly
+
+    public var label: String {
+        switch self {
+        case .auto: return "Automático"
+        case .nativeOnly: return "Solo nativo"
+        case .webViewOnly: return "Solo WebView"
+        }
+    }
+
+    public var description: String {
+        switch self {
+        case .auto:
+            return "Usa el motor nativo (yt-dlp + Core Audio DSP) y recurre a WebView automáticamente si falta yt-dlp o falla la extracción."
+        case .nativeOnly:
+            return "Exige el motor nativo con yt-dlp y compresor DSP real. No usa WebView."
+        case .webViewOnly:
+            return "Usa siempre el puente WKWebView con YouTube IFrame API (sin yt-dlp)."
+        }
+    }
+}
+
+public struct YtDlpResolvedStream: Codable, Sendable, Equatable {
+    public let videoId: String
+    public let streamURL: URL
+    public let httpHeaders: [String: String]
+    public let codec: String
+    public let bitrateKbps: Int
+    public let durationSeconds: Double?
+    public let isLive: Bool
+    public let title: String?
+    public let author: String?
+    public let resolvedAt: Date
+    public let expiresAt: Date
+
+    public init(
+        videoId: String,
+        streamURL: URL,
+        httpHeaders: [String: String] = [:],
+        codec: String,
+        bitrateKbps: Int,
+        durationSeconds: Double?,
+        isLive: Bool,
+        title: String? = nil,
+        author: String? = nil,
+        resolvedAt: Date = Date(),
+        ttlSeconds: TimeInterval = 4 * 3600
+    ) {
+        self.videoId = videoId
+        self.streamURL = streamURL
+        self.httpHeaders = httpHeaders
+        self.codec = codec
+        self.bitrateKbps = bitrateKbps
+        self.durationSeconds = durationSeconds
+        self.isLive = isLive
+        self.title = title
+        self.author = author
+        self.resolvedAt = resolvedAt
+        self.expiresAt = resolvedAt.addingTimeInterval(ttlSeconds)
+    }
+
+    public func isExpired(at now: Date = Date()) -> Bool {
+        now >= expiresAt
+    }
+}
+
 public enum NightDimMode: String, Codable, Sendable, Equatable, CaseIterable {
     case auto
     case forced

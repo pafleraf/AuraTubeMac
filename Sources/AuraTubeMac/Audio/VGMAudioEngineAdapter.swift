@@ -54,6 +54,22 @@ final class VGMAudioEngineAdapter: AudioPlaybackAdapter {
         applyCompressorSettings()
     }
 
+    func currentGainReductionDb() -> Double {
+        guard compressorSettings.enabled, state == .playing else { return 0.0 }
+        var amount: AudioUnitParameterValue = 0
+        guard AudioUnitGetParameter(
+            compressorNode.audioUnit,
+            kDynamicsProcessorParam_CompressionAmount,
+            kAudioUnitScope_Global,
+            0,
+            &amount
+        ) == noErr else {
+            return 0.0
+        }
+        let db = abs(Double(amount))
+        return db > 0.05 ? -db : 0.0
+    }
+
     func load(sourceIdentifier: String, startAt seconds: TimeInterval, autoPlay: Bool) async throws {
         stopProgressLoop()
         playbackGeneration += 1

@@ -16,6 +16,7 @@ final class YouTubeWKBridgeAdapter: NSObject, AudioPlaybackAdapter {
 
     let webView: WKWebView
 
+    private let offscreenHostWindow: NSWindow
     private let server: LocalLoopbackBridgeServer
     private var bridgeURL: URL?
     private var isBridgeLoaded = false
@@ -42,6 +43,20 @@ final class YouTubeWKBridgeAdapter: NSObject, AudioPlaybackAdapter {
         let webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 1, height: 1), configuration: config)
         webView.setValue(false, forKey: "drawsBackground")
         self.webView = webView
+
+        // Permanent offscreen host window keeps WKWebView alive even if the user closes the main window (⌘W)
+        let hostWindow = NSWindow(
+            contentRect: NSRect(x: -10_000, y: -10_000, width: 1, height: 1),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        hostWindow.isReleasedWhenClosed = false
+        hostWindow.alphaValue = 0.0
+        hostWindow.ignoresMouseEvents = true
+        hostWindow.collectionBehavior = [.transient, .ignoresCycle]
+        hostWindow.contentView = webView
+        self.offscreenHostWindow = hostWindow
 
         super.init()
 

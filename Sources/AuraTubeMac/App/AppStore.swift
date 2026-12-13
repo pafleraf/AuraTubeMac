@@ -661,11 +661,38 @@ final class AppStore {
         return result.summaryMessage
     }
 
+    func chooseYtDlpExecutableWithPanel() {
+        let panel = NSOpenPanel()
+        panel.title = "Seleccionar ejecutable yt-dlp"
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.showsHiddenFiles = true
+
+        guard panel.runModal() == .OK, let selectedURL = panel.url else { return }
+        Task {
+            await playback.setYtDlpCustomPath(selectedURL.path)
+            if playback.ytDlpStatus.isAvailable {
+                notify("yt-dlp configurado en \(selectedURL.lastPathComponent)")
+            } else {
+                notify("El archivo seleccionado no parece un ejecutable yt-dlp válido", isError: true)
+            }
+        }
+    }
+
+    func copyBrewInstallYtDlpCommand() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString("brew install yt-dlp", forType: .string)
+        notify("Comando `brew install yt-dlp` copiado al portapapeles")
+    }
+
     private func attachPlaybackCallbacks() {
         playback.attach(
             initialPlaybackRate: state.playbackRate,
             initialRepeatMode: state.repeatMode,
             initialCompressor: state.compressorSettings,
+            initialEngineMode: state.youtubeEngineMode,
+            initialYtDlpPath: state.ytDlpCustomPath,
             callbacks: .init(
                 currentQueue: { [weak self] in self?.state.queue ?? [] },
                 currentIndex: { [weak self] in self?.state.currentIndex ?? 0 },
@@ -705,11 +732,13 @@ final class AppStore {
                     self.state.dailyListeningSeconds = LibraryDomain.pruneDailyListeningRecord(updated)
                     self.scheduleSave(debounceNanoseconds: 500_000_000)
                 },
-                persistSettings: { [weak self] rate, repeatMode, compressor in
+                persistSettings: { [weak self] rate, repeatMode, compressor, engineMode, ytDlpPath in
                     guard let self else { return }
                     self.state.playbackRate = rate
                     self.state.repeatMode = repeatMode
                     self.state.compressorSettings = compressor
+                    self.state.youtubeEngineMode = engineMode
+                    self.state.ytDlpCustomPath = ytDlpPath
                     self.scheduleSave(debounceNanoseconds: 150_000_000)
                 },
                 notify: { [weak self] text, isError in

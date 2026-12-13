@@ -17,9 +17,11 @@ public struct PersistedAppState: Codable, Sendable, Equatable {
     public var themeMode: ThemeMode
     public var nightDimSettings: NightDimSettings
     public var compressorSettings: DynamicCompressorSettings
+    public var youtubeEngineMode: YouTubeEngineMode
+    public var ytDlpCustomPath: String?
 
     public init(
-        schemaVersion: Int = 1,
+        schemaVersion: Int = 2,
         queue: [Track],
         currentIndex: Int,
         playlists: [Playlist],
@@ -33,7 +35,9 @@ public struct PersistedAppState: Codable, Sendable, Equatable {
         repeatMode: RepeatMode = .off,
         themeMode: ThemeMode = .system,
         nightDimSettings: NightDimSettings = NightDimSettings(),
-        compressorSettings: DynamicCompressorSettings = .default
+        compressorSettings: DynamicCompressorSettings = .default,
+        youtubeEngineMode: YouTubeEngineMode = .auto,
+        ytDlpCustomPath: String? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.queue = queue
@@ -50,6 +54,37 @@ public struct PersistedAppState: Codable, Sendable, Equatable {
         self.themeMode = themeMode
         self.nightDimSettings = nightDimSettings
         self.compressorSettings = compressorSettings
+        self.youtubeEngineMode = youtubeEngineMode
+        self.ytDlpCustomPath = ytDlpCustomPath
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, queue, currentIndex, playlists, history, savedPositions
+        case dailyListeningSeconds, subscriptions, seenEpisodes, lastConnectionAt
+        case playbackRate, repeatMode, themeMode, nightDimSettings, compressorSettings
+        case youtubeEngineMode, ytDlpCustomPath
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+        self.schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
+        self.queue = try c.decodeIfPresent([Track].self, forKey: .queue) ?? []
+        self.currentIndex = try c.decodeIfPresent(Int.self, forKey: .currentIndex) ?? 0
+        self.playlists = try c.decodeIfPresent([Playlist].self, forKey: .playlists) ?? []
+        self.history = try c.decodeIfPresent([HistoryItem].self, forKey: .history) ?? []
+        self.savedPositions = try c.decodeIfPresent([String: Int].self, forKey: .savedPositions) ?? [:]
+        self.dailyListeningSeconds = try c.decodeIfPresent([String: Int].self, forKey: .dailyListeningSeconds) ?? [:]
+        self.subscriptions = try c.decodeIfPresent([SubscribedChannel].self, forKey: .subscriptions) ?? []
+        self.seenEpisodes = try c.decodeIfPresent([String: Bool].self, forKey: .seenEpisodes) ?? [:]
+        self.lastConnectionAt = try c.decodeIfPresent(Int64.self, forKey: .lastConnectionAt) ?? (nowMs - 12 * 3_600_000)
+        self.playbackRate = try c.decodeIfPresent(Double.self, forKey: .playbackRate) ?? 1.0
+        self.repeatMode = try c.decodeIfPresent(RepeatMode.self, forKey: .repeatMode) ?? .off
+        self.themeMode = try c.decodeIfPresent(ThemeMode.self, forKey: .themeMode) ?? .system
+        self.nightDimSettings = try c.decodeIfPresent(NightDimSettings.self, forKey: .nightDimSettings) ?? NightDimSettings()
+        self.compressorSettings = try c.decodeIfPresent(DynamicCompressorSettings.self, forKey: .compressorSettings) ?? .default
+        self.youtubeEngineMode = try c.decodeIfPresent(YouTubeEngineMode.self, forKey: .youtubeEngineMode) ?? .auto
+        self.ytDlpCustomPath = try c.decodeIfPresent(String.self, forKey: .ytDlpCustomPath)
     }
 
     public static func initialDefault(

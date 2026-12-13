@@ -198,12 +198,8 @@ struct PlayerStageView: View {
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
-                } else if currentTrack?.isLocalVgmTrack == true {
-                    Text("PCM 44.1 kHz")
-                        .font(.caption2.monospaced())
-                        .foregroundStyle(.tertiary)
                 } else {
-                    Text("\(playback.audioQuality.tierLabel.rawValue) · \(playback.audioQuality.codec) \(playback.audioQuality.bitrateKbps) kbps")
+                    Text(playback.activeEngineBadge)
                         .font(.caption2.monospaced())
                         .foregroundStyle(.tertiary)
                 }
@@ -315,13 +311,25 @@ struct PlayerStageView: View {
             .frame(maxWidth: 160)
 
             if playback.compressorSettings.enabled {
-                Label("Nivelado", systemImage: "waveform.path.ecg")
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(Color.accentColor)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Capsule().fill(Color.accentColor.opacity(0.14)))
-                    .help("Igualación de volumen activa (\(playback.compressorSettings.preset.label))")
+                let db = playback.liveGainReductionDb
+                let meterText = (playback.isPlaying && db < -0.05)
+                    ? String(format: "DSP %.1f dB", db)
+                    : (playback.usesRealCoreAudioDSP ? "DSP activo" : "Nivelado")
+                HStack(spacing: 4) {
+                    Image(systemName: "waveform.path.ecg")
+                    Text(meterText)
+                        .monospacedDigit()
+                }
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(Color.accentColor)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2.5)
+                .background(Capsule().fill(Color.accentColor.opacity(0.14)))
+                .help(
+                    playback.usesRealCoreAudioDSP
+                        ? "Compresor Core Audio real (\(playback.compressorSettings.preset.label))"
+                        : "Normalización de volumen (\(playback.compressorSettings.preset.label))"
+                )
             }
         }
     }

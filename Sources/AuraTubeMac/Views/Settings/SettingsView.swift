@@ -1,7 +1,7 @@
 import SwiftUI
 import AuraTubeCore
 
-/// Native macOS Settings window (⌘,) with Theme, Volume Leveling / DSP Compressor, and JSON Backup v2.
+/// Native macOS Settings window (⌘,) with Appearance, Audio & YouTube Engine (yt-dlp + Core Audio DSP), and JSON Backup v2.
 struct SettingsView: View {
     let store: AppStore
 
@@ -9,9 +9,14 @@ struct SettingsView: View {
 
     var body: some View {
         TabView {
-            generalAndAudioTab
+            audioAndEngineTab
                 .tabItem {
-                    Label("General y audio", systemImage: "slider.horizontal.3")
+                    Label("Audio y motor", systemImage: "waveform.and.magnifyingglass")
+                }
+
+            appearanceTab
+                .tabItem {
+                    Label("Apariencia", systemImage: "paintbrush")
                 }
 
             backupTab
@@ -19,27 +24,33 @@ struct SettingsView: View {
                     Label("Copia de seguridad", systemImage: "externaldrive")
                 }
         }
-        .frame(width: 480, height: 390)
+        .frame(width: 520, height: 450)
         .preferredColorScheme(store.preferredColorScheme)
     }
 
-    // MARK: - General & Audio Tab
+    // MARK: - Audio & YouTube Engine Tab
 
-    private var generalAndAudioTab: some View {
+    private var audioAndEngineTab: some View {
         Form {
-            Section("Apariencia") {
-                Picker("Tema de interfaz", selection: Binding(
-                    get: { store.state.themeMode },
-                    set: { store.setThemeMode($0) }
+            Section("Motor de audio de YouTube") {
+                Picker("Modo de reproducción", selection: Binding(
+                    get: { store.playback.youtubeEngineMode },
+                    set: { store.playback.setYouTubeEngineMode($0) }
                 )) {
-                    Text("Claro").tag(ThemeMode.light)
-                    Text("Oscuro").tag(ThemeMode.dark)
-                    Text("Sistema").tag(ThemeMode.system)
+                    ForEach(YouTubeEngineMode.allCases, id: \.self) { mode in
+                        Text(mode.label).tag(mode)
+                    }
                 }
                 .pickerStyle(.segmented)
+
+                Text(store.playback.youtubeEngineMode.description)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                ytDlpDiagnosticsRow
             }
 
-            Section("Normalizador de volumen") {
+            Section("Normalizador de volumen (Core Audio DSP)") {
                 Toggle(isOn: Binding(
                     get: { store.playback.compressorSettings.enabled },
                     set: { enabled in
@@ -57,7 +68,7 @@ struct SettingsView: View {
                 )) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Igualar volumen entre pistas")
-                        Text("Suaviza las diferencias de volumen entre vídeos, podcasts y archivos VGM.")
+                        Text("Aplica el compresor dinámico nativo de macOS en YouTube nativo y archivos VGM.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -78,7 +89,121 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.segmented)
 
-                    Text(store.playback.compressorSettings.preset.description)
+                    HStack {
+                        Text(store.playback.compressorSettings.preset.description)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        if store.playback.isPlaying {
+                            Text(String(format: "%.1f dB", store.playback.liveGainReductionDb))
+                                .font(.caption.monospacedDigit().weight(.semibold))
+                                .foregroundStyle(Color.accentColor)
+                        }
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    @ViewBuilder
+    private var ytDlpDiagnosticsRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                switch store.playback.ytDlpStatus {
+                case .available(let path, let version):
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("yt-dlp detectado (v\(version))")
+                            .font(.subheadline.weight(.medium))
+                        Text(path)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                case .notFound:
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(Color.accentColor)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("yt-dlp no encontrado")
+                            .font(.subheadline.weight(.medium))
+                        Text("Instálalo con `brew install yt-dlp` para activar el motor nativo con DSP.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Spacer()
+
+                Button {
+                    Task { await store.playback.refreshYtDlpStatus() }
+                } label: {
+                    if store.playback.isCheckingYtDlp {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Text("Comprobar")
+                    }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+
+            HStack(spacing: 8) {
+                if !store.playback.ytDlpStatus.isAvailable {
+                    Button {
+                        store.copyBrewInstallYtDlpCommand()
+                    } label: {
+                        Label("Copiar brew install yt-dlp", systemImage: "doc.on.doc")
+                            .font(.caption)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                }
+
+                Button {
+                    store.chooseYtDlpExecutableWithPanel()
+                } label: {
+                    Label("Elegir ejecutable…", systemImage: "folder")
+                        .font(.caption)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+
+                if store.playback.ytDlpCustomPath != nil {
+                    Button("Usar ruta automática") {
+                        Task { await store.playback.setYtDlpCustomPath(nil) }
+                    }
+                    .buttonStyle(.link)
+                    .font(.caption)
+                }
+            }
+        }
+        .padding(.top, 2)
+    }
+
+    // MARK: - Appearance Tab
+
+    private var appearanceTab: some View {
+        Form {
+            Section("Apariencia") {
+                Picker("Tema de interfaz", selection: Binding(
+                    get: { store.state.themeMode },
+                    set: { store.setThemeMode($0) }
+                )) {
+                    Text("Claro").tag(ThemeMode.light)
+                    Text("Oscuro").tag(ThemeMode.dark)
+                    Text("Sistema").tag(ThemeMode.system)
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Section("Comportamiento en macOS") {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "menubar.rectangle")
+                        .foregroundStyle(Color.accentColor)
+                    Text("Al cerrar la ventana principal con ⌘W, AuraTube permanece activa en la barra de menús y el audio continúa sin interrupciones.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

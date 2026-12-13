@@ -2,13 +2,17 @@
 
 Aplicación nativa de macOS escrita en **Swift 6** y **SwiftUI**, adaptada desde [AuraTube](https://github.com/pafleraf/auratube-reproductor-de-audio), para escuchar audio de enlaces de YouTube y archivos locales de música retro (`.vgm` / `.vgz`) en segundo plano sin necesidad de servidor Node.js.
 
-**Versión:** `1.0.0` · **Plataforma:** macOS 14.0 (Sonoma) o posterior · **Arquitectura:** Apple Silicon (`arm64`)
+**Versión:** `1.1.0` · **Plataforma:** macOS 14.0 (Sonoma) o posterior · **Arquitectura:** Apple Silicon (`arm64`)
 
 ---
 
 ## Qué incluye
 
-- **Reproductor de YouTube sin servidor externo:** Resuelve metadatos directamente vía `oEmbed` y feeds RSS XML públicos (con resolución automática de `@handle` a `UC...`), reproduciendo a través de un puente `WKWebView` oculto servido en loopback `127.0.0.1` detrás del protocolo extensible `AudioPlaybackAdapter`.
+- **Motor híbrido de YouTube (`yt-dlp` + Core Audio DSP + fallback `WKWebView`):**
+  - En modo **Automático**, extrae streams nativos (`M4A`/`AAC` y `HLS` para directos) con `yt-dlp` del sistema y los reproduce directamente en `AVPlayer` con compresión dinámica real en tiempo real (`MTAudioProcessingTap` + `kAudioUnitSubType_DynamicsProcessor`), telemetría de reducción de ganancia en dB y renovación automática si una URL caduca (~6 h).
+  - Si `yt-dlp` no está instalado o falla una extracción, conmuta silenciosamente al puente `WKWebView` en loopback `127.0.0.1`.
+  - Resuelve metadatos directamente vía `oEmbed` y feeds RSS XML públicos (con resolución automática de `@handle` a `UC...`).
+- **Segundo plano indestructible:** Al cerrar la ventana principal con `⌘W` o el botón rojo, la app sigue activa en la barra de menús (`MenuBarExtra`) y el audio continúa sin cortes en cualquiera de los motores.
 - **Reproductor nativo `.vgm` / `.vgz` en Core Audio:** Descompresión GZIP nativa (`zlib`), lectura de tags GD3 UTF-16LE, detección de 18 chips de sonido retro y sintetizador en Swift puro conectado a `AVAudioEngine` → `AVAudioUnitTimePitch` → `AVAudioUnitEffect` (`DynamicsProcessor`). Los archivos importados se guardan en caché local (`~/Library/Application Support/AuraTube/VGM/`) para sobrevivir reinicios.
 - **Integración nativa con macOS:**
   - Controles multimedia del sistema (`MPNowPlayingInfoCenter` + `MPRemoteCommandCenter`): teclas del teclado Mac, AirPods, Centro de control y pantalla de bloqueo.
