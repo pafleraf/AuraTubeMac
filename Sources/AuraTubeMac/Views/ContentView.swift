@@ -155,6 +155,9 @@ struct ContentView: View {
         }
         .animation(.easeInOut(duration: 0.2), value: store.toast)
         .preferredColorScheme(store.preferredColorScheme)
+        .task(id: store.currentTrack?.videoId) {
+            await store.refreshActiveArtworkPalette()
+        }
         .onChange(of: store.selectedDestination) { _, newValue in
             store.toolbarSearchText = ""
             if newValue != .nowPlaying && store.isImmersiveFocusMode {

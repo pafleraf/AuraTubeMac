@@ -50,6 +50,7 @@ final class AppStore {
     var isSubscribingChannel: Bool = false
     var isRefreshingFeed: Bool = false
     var toast: AppToastMessage?
+    var activeArtworkPalette: ArtworkPalette = .fallback
 
     // Legacy compatibility helpers
     var selectedPlaylistId: String? {
@@ -105,6 +106,26 @@ final class AppStore {
         guard !state.queue.isEmpty else { return nil }
         let idx = max(0, min(state.currentIndex, state.queue.count - 1))
         return state.queue[idx]
+    }
+
+    var nextUpTrack: Track? {
+        guard state.queue.count > 1 else { return nil }
+        let nextIdx = state.currentIndex + 1
+        if nextIdx < state.queue.count {
+            return state.queue[nextIdx]
+        }
+        if playback.repeatMode == .all {
+            return state.queue.first
+        }
+        return nil
+    }
+
+    func refreshActiveArtworkPalette() async {
+        let track = currentTrack
+        let extracted = await ArtworkPaletteExtractor.shared.palette(for: track)
+        if currentTrack?.videoId == track?.videoId {
+            activeArtworkPalette = extracted
+        }
     }
 
     var activePlaylist: Playlist? {

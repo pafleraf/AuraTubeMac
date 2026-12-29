@@ -14,7 +14,8 @@ struct TrackArtworkView: View {
                     gameTitle: track.vgmMetadata?.gameTitle ?? track.title,
                     systemName: track.vgmMetadata?.systemName ?? "Retro Hardware",
                     chipLabel: track.vgmMetadata?.chips.first ?? "VGM CHIP",
-                    compact: size < 80
+                    compact: size < 80,
+                    canvasSize: size
                 )
             } else if let url = URL(string: track.thumbnailUrl), url.scheme == "https" || url.scheme == "http" {
                 AsyncImage(url: url) { phase in
@@ -68,6 +69,7 @@ private struct VGMChipArtwork: View {
     let systemName: String
     let chipLabel: String
     let compact: Bool
+    let canvasSize: CGFloat
 
     private var initials: String {
         let trimmed = gameTitle.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -75,6 +77,7 @@ private struct VGMChipArtwork: View {
     }
 
     var body: some View {
+        let scale = max(1.0, canvasSize / 210.0)
         ZStack {
             LinearGradient(
                 colors: [
@@ -96,48 +99,48 @@ private struct VGMChipArtwork: View {
                         .foregroundStyle(.white.opacity(0.85))
                 }
             } else {
-                VStack(spacing: 12) {
+                VStack(spacing: 12 * scale) {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        RoundedRectangle(cornerRadius: 14 * scale, style: .continuous)
                             .fill(Color(red: 0.035, green: 0.039, blue: 0.059))
                             .overlay(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                RoundedRectangle(cornerRadius: 14 * scale, style: .continuous)
                                     .strokeBorder(Color.accentColor.opacity(0.75), lineWidth: 2)
                             )
 
-                        VStack(spacing: 6) {
+                        VStack(spacing: 6 * scale) {
                             Text(initials)
-                                .font(.system(size: 32, weight: .bold, design: .monospaced))
+                                .font(.system(size: 32 * scale, weight: .bold, design: .monospaced))
                                 .foregroundStyle(Color.accentColor)
 
                             Text(chipLabel.prefix(18).uppercased())
-                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                .font(.system(size: 11 * scale, weight: .bold, design: .monospaced))
                                 .foregroundStyle(.white)
                                 .lineLimit(1)
 
                             Text("VGM · 44.1 KHZ")
-                                .font(.system(size: 9, weight: .semibold, design: .rounded))
+                                .font(.system(size: 9.5 * scale, weight: .semibold, design: .rounded))
                                 .foregroundStyle(.secondary)
                         }
-                        .padding(12)
+                        .padding(12 * scale)
                     }
-                    .frame(width: 148, height: 122)
+                    .frame(width: 148 * scale, height: 122 * scale)
 
                     Text(systemName.prefix(24).uppercased())
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 10.5 * scale, weight: .semibold, design: .monospaced))
                         .foregroundStyle(Color.accentColor)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
+                        .padding(.horizontal, 10 * scale)
+                        .padding(.vertical, 4 * scale)
                         .background(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            RoundedRectangle(cornerRadius: 6 * scale, style: .continuous)
                                 .fill(Color.black.opacity(0.45))
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    RoundedRectangle(cornerRadius: 6 * scale, style: .continuous)
                                         .strokeBorder(Color.accentColor.opacity(0.35), lineWidth: 1)
                                 )
                         )
                 }
-                .padding(16)
+                .padding(16 * scale)
             }
         }
     }

@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		02D26F7B0AEAB7D6B92775D2 /* ArtworkPaletteExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 343B70ACD4B8808846ACDDC5 /* ArtworkPaletteExtractor.swift */; };
 		032E5F5505D3F3C050AD2288 /* AuraTubeCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9547689CE18B7871D5CF048D /* AuraTubeCore */; };
 		0AAAB55EC42B819E3E73E67E /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F908EB8603ADDF5659A3988D /* AppStore.swift */; };
 		0C41094869A1F704AFD6EA4F /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 473F7DB4F9079F64BA93A755 /* ContentView.swift */; };
@@ -43,6 +44,7 @@
 		18670CAEFE06E8A804CC36C2 /* NowPlayingBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingBarView.swift; sourceTree = "<group>"; };
 		194E09A6B913CCB6B2E1B10C /* NetworkMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkMonitor.swift; sourceTree = "<group>"; };
 		29E34171E85BA45CE8242DC4 /* AuraTube.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AuraTube.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		343B70ACD4B8808846ACDDC5 /* ArtworkPaletteExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkPaletteExtractor.swift; sourceTree = "<group>"; };
 		348EF393DEEF2A00B00B83B4 /* ListeningHistoryChartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListeningHistoryChartView.swift; sourceTree = "<group>"; };
 		3C8EBC9579E1E482AF147F04 /* AuraTubeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuraTubeApp.swift; sourceTree = "<group>"; };
 		473F7DB4F9079F64BA93A755 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -156,6 +158,7 @@
 		7F6086E5C6B04FBBDE4046DE /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				343B70ACD4B8808846ACDDC5 /* ArtworkPaletteExtractor.swift */,
 				194E09A6B913CCB6B2E1B10C /* NetworkMonitor.swift */,
 			);
 			path = Services;
@@ -300,6 +303,7 @@
 				38E9D102555AF506E7AC470E /* AddContentPopoverView.swift in Sources */,
 				3955C9ED44D73D44D0751E06 /* AddToPlaylistSheet.swift in Sources */,
 				0AAAB55EC42B819E3E73E67E /* AppStore.swift in Sources */,
+				02D26F7B0AEAB7D6B92775D2 /* ArtworkPaletteExtractor.swift in Sources */,
 				94FC6FECCA43056E05E647F3 /* AuraTubeApp.swift in Sources */,
 				792ADB2084BA767A477D1AE1 /* AuraTubeAppDelegate.swift in Sources */,
 				58567DB67304B9278FE44C2A /* AuraTubeCommands.swift in Sources */,

@@ -1,48 +1,79 @@
 import SwiftUI
 import AuraTubeCore
 
-/// Immersive macOS HIG "En reproducción" stage:
-/// Edge-to-edge multi-layer artwork ambient aura, scalable hero artwork, live graphical Core Audio DSP
-/// gain-reduction meter, VGM synth chip tags, Focus Mode toggle, and native contextual actions.
+/// Propuesta B ("Escenario Editorial & Halo Hero"):
+/// Immersive macOS HIG "En reproducción" view featuring real chromatic palette extraction,
+/// directional blurred artwork ambiance, a large hero cover with living halo & specular glass rim,
+/// editorial typography, expanded Core Audio DSP glass telemetry card, and integrated Next-Up card.
 struct PlayerStageView: View {
     let store: AppStore
 
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     @State private var isOptionsPopoverPresented = false
+    @State private var haloExpanded = false
 
     private var playback: PlaybackEngine { store.playback }
     private var currentTrack: Track? { store.currentTrack }
     private var isFocusMode: Bool { store.isImmersiveFocusMode }
+    private var palette: ArtworkPalette { store.activeArtworkPalette }
+    private var dynamicAccent: Color { palette.accentColor(for: colorScheme) }
 
     var body: some View {
-        ZStack {
-            ambientAuraBackdrop
+        GeometryReader { geo in
+            let isWide = geo.size.width >= 680
 
-            VStack(spacing: 0) {
-                topImmersiveStrip
-                    .padding(.horizontal, 20)
-                    .padding(.top, 14)
+            ZStack {
+                directionalChromaticBackdrop(size: geo.size)
 
-                Spacer(minLength: 16)
+                VStack(spacing: 0) {
+                    topImmersiveStrip
+                        .padding(.horizontal, 24)
+                        .padding(.top, 14)
 
-                if let track = currentTrack {
-                    heroStage(for: track)
-                        .padding(.horizontal, 28)
-                } else {
-                    emptyStage
+                    if let track = currentTrack {
+                        if isWide {
+                            Spacer(minLength: 12)
+                            editorialSplitStage(for: track, availableSize: geo.size)
+                                .padding(.horizontal, isFocusMode ? 44 : 28)
+                            Spacer(minLength: 18)
+                        } else {
+                            ScrollView {
+                                stackedEditorialStage(for: track, availableWidth: geo.size.width)
+                                    .padding(.horizontal, 24)
+                                    .padding(.vertical, 20)
+                            }
+                        }
+                    } else {
+                        Spacer()
+                        emptyStage
+                        Spacer()
+                    }
                 }
-
-                Spacer(minLength: 24)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipped()
+        .animation(.easeInOut(duration: 0.65), value: palette)
+        .onAppear {
+            updateHaloAnimation()
+        }
+        .onChange(of: playback.isPlaying) { _, _ in
+            updateHaloAnimation()
+        }
     }
 
-    // MARK: - Multi-layer Edge-to-Edge Ambient Artwork Aura (HIG Background Extension)
+    // MARK: - Directional Chromatic Backdrop (Extracted Real Image Palette + Blurred Artwork)
 
     @ViewBuilder
-    private var ambientAuraBackdrop: some View {
+    private func directionalChromaticBackdrop(size: CGSize) -> some View {
+        let primaryOpacity: Double = colorScheme == .dark ? 0.44 : 0.24
+        let secondaryOpacity: Double = colorScheme == .dark ? 0.30 : 0.16
+        let artworkOpacity: Double = colorScheme == .dark ? 0.22 : 0.11
+
         ZStack {
+            // Subtle blurred artwork texture for true organic color bleed
             if let track = currentTrack,
                !track.isLocalVgmTrack,
                let url = URL(string: track.thumbnailUrl),
@@ -52,45 +83,45 @@ struct PlayerStageView: View {
                         image
                             .resizable()
                             .scaledToFill()
-                            .blur(radius: 72)
-                            .saturation(1.3)
-                            .opacity(0.28)
-                            .scaleEffect(1.28)
-                            .transition(.opacity.animation(.easeInOut(duration: 0.45)))
+                            .frame(width: size.width, height: size.height)
+                            .blur(radius: 85)
+                            .saturation(1.45)
+                            .opacity(artworkOpacity)
+                            .scaleEffect(1.25)
+                            .transition(.opacity.animation(.easeInOut(duration: 0.55)))
                     }
                 }
                 .allowsHitTesting(false)
-            } else if currentTrack?.isLocalVgmTrack == true {
-                RadialGradient(
-                    colors: [
-                        Color.accentColor.opacity(0.26),
-                        Color.accentColor.opacity(0.08),
-                        Color.clear
-                    ],
-                    center: .init(x: 0.5, y: 0.35),
-                    startRadius: 24,
-                    endRadius: 420
-                )
-                .allowsHitTesting(false)
-            } else {
-                RadialGradient(
-                    colors: [Color.accentColor.opacity(0.10), Color.clear],
-                    center: .init(x: 0.5, y: 0.35),
-                    startRadius: 20,
-                    endRadius: 360
-                )
-                .allowsHitTesting(false)
             }
 
-            // Soft edge vignette keeping typography crisp across Light and Dark macOS appearances
-            RadialGradient(
+            // Primary chromatic orb anchoring the left hero artwork side
+            Circle()
+                .fill(palette.primaryColor)
+                .frame(width: max(420, size.width * 0.58), height: max(420, size.width * 0.58))
+                .blur(radius: 110)
+                .opacity(primaryOpacity)
+                .scaleEffect(haloExpanded ? 1.09 : 0.98)
+                .offset(x: -size.width * 0.22, y: -size.height * 0.10)
+                .allowsHitTesting(false)
+
+            // Secondary complementary orb for dual-tone chromatic depth
+            Circle()
+                .fill(palette.secondaryColor)
+                .frame(width: max(360, size.width * 0.46), height: max(360, size.width * 0.46))
+                .blur(radius: 105)
+                .opacity(secondaryOpacity)
+                .scaleEffect(haloExpanded ? 0.96 : 1.06)
+                .offset(x: -size.width * 0.04, y: size.height * 0.26)
+                .allowsHitTesting(false)
+
+            // Directional calming scrim so editorial typography on the right stays crisp in Light & Dark
+            LinearGradient(
                 colors: [
                     Color.clear,
-                    Color(nsColor: .windowBackgroundColor).opacity(0.75)
+                    Color(nsColor: .windowBackgroundColor).opacity(colorScheme == .dark ? 0.56 : 0.64)
                 ],
-                center: .init(x: 0.5, y: 0.42),
-                startRadius: 120,
-                endRadius: 560
+                startPoint: .leading,
+                endPoint: .trailing
             )
             .allowsHitTesting(false)
         }
@@ -108,11 +139,11 @@ struct PlayerStageView: View {
                 )
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.secondary)
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 11)
                 .padding(.vertical, 5)
-                .background(.thinMaterial, in: Capsule())
+                .background(.ultraThinMaterial, in: Capsule())
                 .overlay(
-                    Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
+                    Capsule().strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.75)
                 )
             }
 
@@ -131,91 +162,138 @@ struct PlayerStageView: View {
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
-            .tint(isFocusMode ? Color.accentColor : .primary)
+            .tint(isFocusMode ? dynamicAccent : .primary)
             .help(isFocusMode ? "Mostrar barra lateral (⌥⌘F)" : "Ocultar paneles laterales para escucha inmersiva (⌥⌘F)")
         }
     }
 
-    // MARK: - Center Hero Stage
+    // MARK: - Wide Editorial Split Stage (Propuesta B)
 
-    private func heroStage(for track: Track) -> some View {
-        let artworkSize: CGFloat = isFocusMode ? 286 : 236
+    private func editorialSplitStage(for track: Track, availableSize: CGSize) -> some View {
+        let maxByHeight = max(250, min(390, availableSize.height - 155))
+        let maxByWidth = max(250, min(390, availableSize.width * (isFocusMode ? 0.42 : 0.39)))
+        let artworkSize = min(maxByHeight, maxByWidth)
 
-        return VStack(spacing: 20) {
-            // Hero artwork with subtle ambient shadow
-            ZStack {
-                if !track.isLocalVgmTrack,
-                   let url = URL(string: track.thumbnailUrl),
-                   url.scheme == "https" || url.scheme == "http" {
-                    AsyncImage(url: url) { phase in
-                        if case .success(let image) = phase {
-                            image
-                                .resizable()
-                                .scaledToFill()
-                                .frame(width: artworkSize * 0.92, height: artworkSize * 0.92)
-                                .blur(radius: 34)
-                                .opacity(0.42)
-                                .offset(y: 16)
-                                .allowsHitTesting(false)
-                        }
+        return HStack(alignment: .center, spacing: isFocusMode ? 48 : 34) {
+            heroArtworkWithHalo(for: track, size: artworkSize)
+                .frame(maxWidth: .infinity)
+
+            editorialRightColumn(for: track)
+                .frame(maxWidth: 460, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: 980)
+    }
+
+    private func stackedEditorialStage(for track: Track, availableWidth: CGFloat) -> some View {
+        let artworkSize = max(230, min(320, availableWidth - 80))
+        return VStack(spacing: 26) {
+            heroArtworkWithHalo(for: track, size: artworkSize)
+            editorialRightColumn(for: track)
+                .frame(maxWidth: 460, alignment: .leading)
+        }
+    }
+
+    // MARK: - Left Column: Large Hero Artwork with Living Chromatic Halo & Glass Rim
+
+    private func heroArtworkWithHalo(for track: Track, size: CGFloat) -> some View {
+        ZStack {
+            // Living colored halo cast directly from the extracted image palette
+            RoundedRectangle(cornerRadius: 30, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [palette.primaryColor, palette.secondaryColor],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .frame(width: size * 0.96, height: size * 0.96)
+                .blur(radius: 42)
+                .opacity(colorScheme == .dark ? 0.62 : 0.38)
+                .scaleEffect(haloExpanded ? 1.05 : 0.98)
+                .offset(y: 14)
+                .allowsHitTesting(false)
+
+            // Blurred artwork shadow layer for exact color reflection underneath
+            if !track.isLocalVgmTrack,
+               let url = URL(string: track.thumbnailUrl),
+               url.scheme == "https" || url.scheme == "http" {
+                AsyncImage(url: url) { phase in
+                    if case .success(let image) = phase {
+                        image
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: size * 0.90, height: size * 0.90)
+                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                            .blur(radius: 26)
+                            .opacity(colorScheme == .dark ? 0.45 : 0.25)
+                            .offset(y: 18)
+                            .allowsHitTesting(false)
+                    }
+                }
+            }
+
+            // Crisp Hero Artwork + Specular Glass Rim
+            TrackArtworkView(track: track, size: size, cornerRadius: 24)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [
+                                    Color.white.opacity(colorScheme == .dark ? 0.36 : 0.55),
+                                    Color.white.opacity(0.08),
+                                    Color.black.opacity(0.14)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 1.25
+                        )
+                )
+                .shadow(color: .black.opacity(colorScheme == .dark ? 0.48 : 0.22), radius: 30, y: 18)
+                .animation(.snappy(duration: 0.26), value: isFocusMode)
+        }
+    }
+
+    // MARK: - Right Column: Editorial Metadata, Expanded DSP Card, Tinted Actions & Next Up
+
+    private func editorialRightColumn(for track: Track) -> some View {
+        VStack(alignment: .leading, spacing: 18) {
+            // Editorial Kicker + Large Title + Author
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Text(track.isLocalVgmTrack ? "SÍNTESIS RETRO HARDWARE" : "EN REPRODUCCIÓN AHORA")
+                        .font(.caption.weight(.bold))
+                        .tracking(0.8)
+                        .foregroundStyle(dynamicAccent)
+
+                    if let remaining = playback.sleepRemainingSec {
+                        let mins = max(1, Int(ceil(Double(remaining) / 60.0)))
+                        Label("\(mins) min", systemImage: "moon.fill")
+                            .font(.caption.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(dynamicAccent)
+                    } else if playback.sleepOnTrackEnd {
+                        Label("Fin pista", systemImage: "moon.fill")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(dynamicAccent)
                     }
                 }
 
-                TrackArtworkView(track: track, size: artworkSize, cornerRadius: 20)
-                    .shadow(color: .black.opacity(0.32), radius: 24, y: 14)
-                    .animation(.snappy(duration: 0.25), value: isFocusMode)
-            }
-
-            // Title & Author
-            VStack(spacing: 6) {
                 Text(track.title)
-                    .font(.title2.weight(.semibold))
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .frame(maxWidth: 540)
+                    .font((isFocusMode ? Font.largeTitle : Font.title).weight(.bold))
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 Text(track.author)
                     .font(.title3)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .lineLimit(2)
             }
 
-            // Metadata Pills: VGM Chips + Live Core Audio DSP Reduction Meter
-            HStack(spacing: 8) {
-                if let chips = track.vgmMetadata?.chips, !chips.isEmpty {
-                    ForEach(Array(chips.prefix(3)), id: \.self) { chip in
-                        Text(chip)
-                            .font(.caption.monospaced().weight(.semibold))
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(Capsule().fill(Color.accentColor.opacity(0.16)))
-                            .foregroundStyle(Color.accentColor)
-                    }
-                }
+            // Expanded Translucent Core Audio DSP & Hardware Telemetry Card
+            dspAndHardwareGlassCard(for: track)
 
-                if playback.compressorSettings.enabled {
-                    liveDspMeterPill
-                }
-
-                if let remaining = playback.sleepRemainingSec {
-                    let mins = max(1, Int(ceil(Double(remaining) / 60.0)))
-                    Label("\(mins) min", systemImage: "moon.fill")
-                        .font(.caption.monospacedDigit().weight(.medium))
-                        .foregroundStyle(Color.accentColor)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background(.thinMaterial, in: Capsule())
-                } else if playback.sleepOnTrackEnd {
-                    Label("Fin de pista", systemImage: "moon.fill")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(Color.accentColor)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background(.thinMaterial, in: Capsule())
-                }
-            }
-
-            // Contextual Native Action Bar
+            // Contextual Action Row tinted with Artwork Palette
             HStack(spacing: 10) {
                 Button {
                     store.trackForAddToPlaylistModal = track
@@ -223,7 +301,7 @@ struct PlayerStageView: View {
                     Label("Guardar en lista", systemImage: "text.badge.plus")
                 }
                 .buttonStyle(.bordered)
-                .controlSize(.regular)
+                .controlSize(.large)
 
                 if !track.isLocalVgmTrack {
                     if store.isCurrentAuthorSubscribed {
@@ -231,15 +309,17 @@ struct PlayerStageView: View {
                             Task { await store.toggleSubscribeCurrentTrack() }
                         } label: {
                             Label("Siguiendo", systemImage: "checkmark.circle.fill")
+                                .foregroundStyle(.white)
                         }
                         .buttonStyle(.borderedProminent)
-                        .controlSize(.regular)
+                        .tint(dynamicAccent)
+                        .controlSize(.large)
                         .disabled(store.isSubscribingChannel)
                     } else {
                         Button {
                             Task { await store.toggleSubscribeCurrentTrack() }
                         } label: {
-                            HStack(spacing: 5) {
+                            HStack(spacing: 6) {
                                 if store.isSubscribingChannel {
                                     ProgressView().controlSize(.mini)
                                 } else {
@@ -249,7 +329,7 @@ struct PlayerStageView: View {
                             }
                         }
                         .buttonStyle(.bordered)
-                        .controlSize(.regular)
+                        .controlSize(.large)
                         .disabled(store.isSubscribingChannel)
                     }
                 }
@@ -257,59 +337,142 @@ struct PlayerStageView: View {
                 Button {
                     isOptionsPopoverPresented.toggle()
                 } label: {
-                    Label("Opciones", systemImage: "slider.horizontal.3")
+                    Image(systemName: "slider.horizontal.3")
                 }
                 .buttonStyle(.bordered)
-                .controlSize(.regular)
+                .controlSize(.large)
+                .help("Velocidad, temporizador y repetición")
                 .popover(isPresented: $isOptionsPopoverPresented, arrowEdge: .bottom) {
                     PlaybackOptionsPopoverView(store: store)
                 }
             }
-            .padding(.top, 2)
+
+            // Integrated Translucent "A continuación" Strip
+            if let nextTrack = store.nextUpTrack {
+                nextUpGlassCard(nextTrack: nextTrack)
+            }
         }
     }
 
-    private var liveDspMeterPill: some View {
+    private func dspAndHardwareGlassCard(for track: Track) -> some View {
         let db = playback.liveGainReductionDb
-        let activeReduction = playback.isPlaying && db < -0.05
-        let normalizedFill = activeReduction ? min(1.0, abs(db) / 10.0) : 0.0
+        let activeReduction = playback.isPlaying && playback.compressorSettings.enabled && db < -0.05
+        let normalizedFill = activeReduction ? min(1.0, abs(db) / 9.0) : 0.0
 
-        return HStack(spacing: 7) {
-            Image(systemName: "waveform.path.ecg")
-            Text(
-                activeReduction
-                    ? String(format: "DSP %.1f dB", db)
-                    : (playback.usesRealCoreAudioDSP ? "DSP activo" : "Nivelado")
-            )
-            .monospacedDigit()
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "waveform.path.ecg")
+                    .foregroundStyle(dynamicAccent)
 
-            if playback.usesRealCoreAudioDSP {
+                Text(
+                    playback.compressorSettings.enabled
+                        ? "Compresor Core Audio (\(playback.compressorSettings.preset.label))"
+                        : "Normalizador dinámico desactivado"
+                )
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+
+                Spacer()
+
+                if playback.compressorSettings.enabled {
+                    Text(
+                        activeReduction
+                            ? String(format: "%.1f dB", db)
+                            : (playback.isPlaying ? "0.0 dB" : "En pausa")
+                    )
+                    .font(.caption.monospacedDigit().weight(.bold))
+                    .foregroundStyle(dynamicAccent)
+                }
+            }
+
+            if playback.compressorSettings.enabled && playback.usesRealCoreAudioDSP {
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
                         Capsule()
-                            .fill(Color.primary.opacity(0.12))
+                            .fill(Color.primary.opacity(0.10))
                         Capsule()
-                            .fill(Color.accentColor)
+                            .fill(
+                                LinearGradient(
+                                    colors: [palette.primaryColor, dynamicAccent],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
                             .frame(width: max(0, proxy.size.width * normalizedFill))
                             .animation(.linear(duration: 0.12), value: normalizedFill)
                     }
                 }
-                .frame(width: 44, height: 5)
+                .frame(height: 7)
+            }
+
+            if let chips = track.vgmMetadata?.chips, !chips.isEmpty {
+                HStack(spacing: 6) {
+                    ForEach(Array(chips.prefix(4)), id: \.self) { chip in
+                        Text(chip)
+                            .font(.caption2.monospaced().weight(.semibold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(dynamicAccent.opacity(0.18)))
+                            .foregroundStyle(dynamicAccent)
+                    }
+                }
             }
         }
-        .font(.caption.weight(.medium))
-        .foregroundStyle(Color.accentColor)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(.thinMaterial, in: Capsule())
+        .padding(14)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
-            Capsule().strokeBorder(Color.accentColor.opacity(0.25), lineWidth: 0.75)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [Color.white.opacity(colorScheme == .dark ? 0.18 : 0.45), Color.primary.opacity(0.06)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
         )
-        .help(
-            playback.usesRealCoreAudioDSP
-                ? "Compresor dinámico Core Audio en tiempo real (\(playback.compressorSettings.preset.label))"
-                : "Normalizador de volumen (\(playback.compressorSettings.preset.label))"
+    }
+
+    private func nextUpGlassCard(nextTrack: Track) -> some View {
+        HStack(spacing: 12) {
+            TrackArtworkView(track: nextTrack, size: 40, cornerRadius: 8)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("A continuación")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                Text(nextTrack.title)
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 8)
+
+            Button {
+                withAnimation(.snappy(duration: 0.2)) {
+                    store.isQueueInspectorPresented.toggle()
+                }
+            } label: {
+                Text("Ver cola →")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(dynamicAccent)
+            }
+            .buttonStyle(.plain)
+            .help("Mostrar u ocultar inspector de cola (⌘L)")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.9)
         )
+        .contentShape(Rectangle())
+        .onTapGesture {
+            playback.nextTrack()
+        }
+        .help("Haz clic para saltar a la siguiente pista")
     }
 
     private var emptyStage: some View {
@@ -325,6 +488,18 @@ struct PlayerStageView: View {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
+        }
+    }
+
+    private func updateHaloAnimation() {
+        guard !reduceMotion, playback.isPlaying else {
+            withAnimation(.easeOut(duration: 0.5)) {
+                haloExpanded = false
+            }
+            return
+        }
+        withAnimation(.easeInOut(duration: 4.5).repeatForever(autoreverses: true)) {
+            haloExpanded = true
         }
     }
 }

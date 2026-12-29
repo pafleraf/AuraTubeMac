@@ -6,6 +6,7 @@ import AuraTubeCore
 struct NowPlayingBarView: View {
     let store: AppStore
 
+    @Environment(\.colorScheme) private var colorScheme
     @State private var isDraggingScrubber = false
     @State private var dragScrubSeconds: Double = 0
     @State private var isOptionsPopoverPresented = false
@@ -16,6 +17,12 @@ struct NowPlayingBarView: View {
     private var effectiveDuration: Double { playback.effectiveDuration }
     private var displayedTime: Double { isDraggingScrubber ? dragScrubSeconds : playback.currentTime }
     private var isLongTrack: Bool { effectiveDuration > 1200 }
+    private var palette: ArtworkPalette { store.activeArtworkPalette }
+    private var dynamicAccent: Color {
+        currentTrack != nil && !palette.isDefault
+            ? palette.accentColor(for: colorScheme)
+            : Color.accentColor
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -38,7 +45,24 @@ struct NowPlayingBarView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
         }
-        .background(.bar)
+        .background {
+            ZStack {
+                Rectangle().fill(.bar)
+                if currentTrack != nil && !palette.isDefault {
+                    LinearGradient(
+                        colors: [
+                            palette.primaryColor.opacity(colorScheme == .dark ? 0.16 : 0.10),
+                            Color.clear,
+                            palette.secondaryColor.opacity(colorScheme == .dark ? 0.12 : 0.07)
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .allowsHitTesting(false)
+                }
+            }
+        }
+        .animation(.easeInOut(duration: 0.65), value: palette)
     }
 
     // MARK: - Left: Active Track Mini Summary
@@ -140,7 +164,7 @@ struct NowPlayingBarView: View {
                 } label: {
                     ZStack {
                         Circle()
-                            .fill(Color.accentColor)
+                            .fill(dynamicAccent)
                             .frame(width: 34, height: 34)
 
                         if playback.isBuffering {
@@ -234,7 +258,7 @@ struct NowPlayingBarView: View {
                     }
                 )
                 .controlSize(.mini)
-                .tint(Color.accentColor)
+                .tint(dynamicAccent)
                 .disabled(currentTrack == nil)
 
                 Text(TimeFormatting.formatDuration(effectiveDuration))
@@ -261,12 +285,12 @@ struct NowPlayingBarView: View {
                         .monospacedDigit()
                 }
                 .font(.caption.weight(.medium))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(dynamicAccent)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
                 .background(
                     Capsule()
-                        .fill(Color.accentColor.opacity(0.14))
+                        .fill(dynamicAccent.opacity(0.15))
                 )
                 .help(
                     playback.usesRealCoreAudioDSP
