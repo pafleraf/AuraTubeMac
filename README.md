@@ -14,6 +14,12 @@ Aplicación nativa de macOS escrita en **Swift 6** y **SwiftUI**, adaptada desde
   - Resuelve metadatos directamente vía `oEmbed` y feeds RSS XML públicos (con resolución automática de `@handle` a `UC...`).
 - **Segundo plano indestructible:** Al cerrar la ventana principal con `⌘W` o el botón rojo, la app sigue activa en la barra de menús (`MenuBarExtra`) y el audio continúa sin cortes en cualquiera de los motores.
 - **Reproductor nativo `.vgm` / `.vgz` en Core Audio:** Descompresión GZIP nativa (`zlib`), lectura de tags GD3 UTF-16LE, detección de 18 chips de sonido retro y sintetizador en Swift puro conectado a `AVAudioEngine` → `AVAudioUnitTimePitch` → `AVAudioUnitEffect` (`DynamicsProcessor`). Los archivos importados se guardan en caché local (`~/Library/Application Support/AuraTube/VGM/`) para sobrevivir reinicios.
+- **Interfaz nativa siguiendo Apple Human Interface Guidelines (HIG):**
+  - Estructura **`NavigationSplitView`** borde a borde con barra lateral translúcida (*En reproducción*, *Canales* con badge nativo, *Historial* y *Listas* directamente navegables).
+  - **Vista inmersiva *En reproducción*** con aura ambiental multicapa borde a borde, medidor gráfico Core Audio DSP en vivo, etiquetas de chips VGM y **Modo enfoque** (`⌥⌘F`).
+  - **Barra inferior *Now Playing*** persistente (`.bar`) con transporte, scrubber, velocidad/temporizador/repetición, telemetría DSP y volumen accesibles desde cualquier sección.
+  - **Inspector lateral derecho de Cola (`.inspector`, `⌘L`)** no modal con Drag & Drop para reordenar y soltar archivos `.vgm`/`.vgz`.
+  - Toolbar unificada con búsqueda nativa **`.searchable(placement: .toolbar)`** (`⌘F`), listas nativas con selección por teclado, acciones en *hover* y menús contextuales.
 - **Integración nativa con macOS:**
   - Controles multimedia del sistema (`MPNowPlayingInfoCenter` + `MPRemoteCommandCenter`): teclas del teclado Mac, AirPods, Centro de control y pantalla de bloqueo.
   - Mini-reproductor en la barra de menús (`MenuBarExtra`).
@@ -39,8 +45,11 @@ Aplicación nativa de macOS escrita en **Swift 6** y **SwiftUI**, adaptada desde
 | `⌘ N` | Añadir enlace de YouTube |
 | `⇧ ⌘ V` | Pegar enlace del portapapeles y reproducir |
 | `⌘ O` | Abrir archivo `.vgm` / `.vgz` |
-| `⌘ L` | Mostrar / Ocultar Cola |
-| `⌘ 1` / `⌘ 2` | Cambiar entre Biblioteca y Canales |
+| `⌘ L` | Mostrar / Ocultar inspector de Cola |
+| `⌥ ⌘ F` | Modo enfoque inmersivo |
+| `⌘ F` | Buscar en la sección activa (toolbar) |
+| `⌘ 1` / `⌘ 2` / `⌘ 3` | En reproducción / Canales / Historial |
+| `⇧ ⌘ N` | Nueva lista de reproducción |
 | `⇧ ⌘ R` | Actualizar feeds RSS de canales |
 | `⇧ ⌘ E` | Exportar copia de seguridad JSON |
 | `⌘ ,` | Abrir Ajustes |

@@ -1,15 +1,31 @@
 import SwiftUI
 import AuraTubeCore
 
-/// Channel Subscriptions & Episodes panel inside the Right Column Workspace.
+/// Native macOS HIG Channels & Episodes view:
+/// Channel filter strip, native `List` with keyboard selection, toolbar `.searchable` filtering,
+/// progressive hover actions, native unseen indicator dot, and rich `.contextMenu`.
 struct ChannelsPanelView: View {
     let store: AppStore
+    let searchQuery: String
 
     @State private var channelQuery: String = ""
+    @State private var selectedEpisodeId: String?
+    @State private var hoveredEpisodeId: String?
+
+    private var filteredEpisodes: [ChannelEpisode] {
+        let base = store.displayedChannelEpisodes
+        let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return base }
+        let needle = trimmed.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+        return base.filter { ep in
+            ep.title.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current).contains(needle) ||
+            ep.channelName.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current).contains(needle)
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            // Subscribe input + Refresh bar
+            // Subscribe input + Channel Filter Bar
             VStack(spacing: 10) {
                 HStack(spacing: 8) {
                     TextField("Suscribirse por nombre, @handle o URL del canal…", text: $channelQuery)
@@ -29,22 +45,8 @@ struct ChannelsPanelView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(store.isSubscribingChannel || channelQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-
-                    Button {
-                        Task { await store.refreshAllChannelFeeds() }
-                    } label: {
-                        if store.isRefreshingFeed {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            Image(systemName: "arrow.clockwise")
-                        }
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(store.isRefreshingFeed || store.state.subscriptions.isEmpty)
-                    .help("Actualizar feeds RSS de todos los canales")
                 }
 
-                // Channel filter pills
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         channelFilterPill(
@@ -65,26 +67,37 @@ struct ChannelsPanelView: View {
                     }
                 }
             }
-            .padding(14)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
 
             Divider()
 
-            // Episodes List
+            // Native macOS Episodes List
             if store.displayedChannelEpisodes.isEmpty {
                 ContentUnavailableView(
                     "Sin episodios disponibles",
                     systemImage: "dot.radiowaves.left.and.right",
-                    description: Text("Suscríbete a un canal de YouTube arriba o actualiza los feeds.")
+                    description: Text("Suscríbete a un canal de YouTube arriba o pulsa Actualizar en la barra superior.")
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if filteredEpisodes.isEmpty {
+                ContentUnavailableView.search(text: searchQuery)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 6) {
-                        ForEach(store.displayedChannelEpisodes) { episode in
-                            episodeRow(episode)
-                        }
+                List(selection: $selectedEpisodeId) {
+                    ForEach(filteredEpisodes) { episode in
+                        episodeRow(episode)
+                            .tag(episode.id)
                     }
-                    .padding(14)
+                }
+                .listStyle(.inset(alternatesRowBackgrounds: true))
+                .onKeyPress(.return) {
+                    if let selectedEpisodeId,
+                       let ep = filteredEpisodes.first(where: { $0.id == selectedEpisodeId }) {
+                        store.playSpecificTrack(ep.asTrack, resumeSec: 0)
+                        return .handled
+                    }
+                    return .ignored
                 }
             }
         }
@@ -107,21 +120,21 @@ struct ChannelsPanelView: View {
                     .lineLimit(1)
                 if unseenCount > 0 {
                     Text("\(unseenCount)")
-                        .font(.caption2.monospacedDigit().weight(.bold))
+                        .font(.caption2.monospacedDigit().weight(.semibold))
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
                         .background(
-                            Capsule().fill(selected ? Color.black.opacity(0.2) : Color.accentColor)
+                            Capsule().fill(selected ? Color.white.opacity(0.24) : Color.accentColor.opacity(0.18))
                         )
-                        .foregroundStyle(selected ? Color.black : Color.black)
+                        .foregroundStyle(selected ? Color.white : Color.accentColor)
                 }
             }
             .padding(.horizontal, 11)
-            .padding(.vertical, 6)
+            .padding(.vertical, 5)
             .background(
                 Capsule().fill(selected ? Color.accentColor : Color.primary.opacity(0.07))
             )
-            .foregroundStyle(selected ? Color.black : Color.primary)
+            .foregroundStyle(selected ? Color.white : Color.primary)
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -136,25 +149,31 @@ struct ChannelsPanelView: View {
     private func episodeRow(_ episode: ChannelEpisode) -> some View {
         let isNew = store.isEpisodeNew(episode)
         let isCurrent = store.currentTrack?.videoId == episode.videoId
+        let isHovered = hoveredEpisodeId == episode.id
 
         return HStack(spacing: 12) {
-            TrackArtworkView(track: episode.asTrack, size: 46, cornerRadius: 9)
+            // Native macOS unseen indicator dot
+            Circle()
+                .fill(isNew ? Color.accentColor : Color.clear)
+                .frame(width: 7, height: 7)
+                .help(isNew ? "Episodio nuevo" : "")
 
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    if isNew {
-                        Text("NUEVO")
-                            .font(.system(size: 9, weight: .bold))
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1.5)
-                            .background(Capsule().fill(Color.accentColor))
-                            .foregroundStyle(.black)
+            TrackArtworkView(track: episode.asTrack, size: 42, cornerRadius: 8)
+                .overlay {
+                    if isCurrent {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(.black.opacity(0.42))
+                        Image(systemName: store.playback.isPlaying ? "waveform" : "pause.fill")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.white)
                     }
-                    Text(episode.title)
-                        .font(.subheadline.weight(isCurrent ? .semibold : .medium))
-                        .foregroundStyle(isCurrent ? Color.accentColor : .primary)
-                        .lineLimit(1)
                 }
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(episode.title)
+                    .font(.body.weight(isCurrent ? .semibold : .regular))
+                    .foregroundStyle(isCurrent ? Color.accentColor : .primary)
+                    .lineLimit(1)
 
                 HStack(spacing: 6) {
                     Text(episode.channelName).lineLimit(1)
@@ -165,47 +184,85 @@ struct ChannelsPanelView: View {
                 .foregroundStyle(.secondary)
             }
 
-            Spacer()
+            Spacer(minLength: 8)
 
-            HStack(spacing: 6) {
-                Button {
-                    store.enqueueSingleTrack(episode.asTrack, duplicateMsg: "El episodio ya está en la cola")
-                } label: {
-                    Image(systemName: "text.append")
-                        .font(.caption)
-                }
-                .buttonStyle(.borderless)
-                .help("Añadir a la cola")
+            // Progressive disclosure: show quick actions on hover
+            if isHovered {
+                HStack(spacing: 6) {
+                    Button {
+                        store.enqueueSingleTrack(episode.asTrack, duplicateMsg: "El episodio ya está en la cola")
+                    } label: {
+                        Image(systemName: "text.append")
+                            .font(.caption)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("Añadir a la cola")
 
-                Button {
-                    store.trackForAddToPlaylistModal = episode.asTrack
-                } label: {
-                    Image(systemName: "text.badge.plus")
-                        .font(.caption)
-                }
-                .buttonStyle(.borderless)
-                .help("Guardar en lista")
+                    Button {
+                        store.trackForAddToPlaylistModal = episode.asTrack
+                    } label: {
+                        Image(systemName: "text.badge.plus")
+                            .font(.caption)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("Guardar en lista")
 
-                Button {
-                    store.deleteChannelEpisode(channelId: episode.channelId, videoId: episode.videoId)
-                } label: {
-                    Image(systemName: "trash")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Menu {
+                        episodeMenuItems(episode)
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.caption)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .frame(width: 24)
                 }
-                .buttonStyle(.borderless)
-                .help("Quitar del feed")
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(isCurrent ? Color.accentColor.opacity(0.10) : Color.primary.opacity(0.035))
-        )
+        .padding(.vertical, 4)
         .contentShape(Rectangle())
-        .onTapGesture {
+        .onHover { hovering in
+            hoveredEpisodeId = hovering ? episode.id : (hoveredEpisodeId == episode.id ? nil : hoveredEpisodeId)
+        }
+        .onTapGesture(count: 2) {
             store.playSpecificTrack(episode.asTrack, resumeSec: 0)
+        }
+        .onTapGesture(count: 1) {
+            selectedEpisodeId = episode.id
+            store.playSpecificTrack(episode.asTrack, resumeSec: 0)
+        }
+        .contextMenu {
+            episodeMenuItems(episode)
+        }
+    }
+
+    @ViewBuilder
+    private func episodeMenuItems(_ episode: ChannelEpisode) -> some View {
+        Button {
+            store.playSpecificTrack(episode.asTrack, resumeSec: 0)
+        } label: {
+            Label("Reproducir ahora", systemImage: "play.fill")
+        }
+
+        Button {
+            store.enqueueSingleTrack(episode.asTrack, duplicateMsg: "El episodio ya está en la cola")
+        } label: {
+            Label("Añadir a la cola", systemImage: "text.append")
+        }
+
+        Button {
+            store.trackForAddToPlaylistModal = episode.asTrack
+        } label: {
+            Label("Guardar en lista…", systemImage: "text.badge.plus")
+        }
+
+        Divider()
+
+        Button(role: .destructive) {
+            store.deleteChannelEpisode(channelId: episode.channelId, videoId: episode.videoId)
+        } label: {
+            Label("Quitar del feed", systemImage: "trash")
         }
     }
 

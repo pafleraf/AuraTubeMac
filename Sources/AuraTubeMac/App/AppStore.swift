@@ -5,6 +5,13 @@ import SwiftUI
 import UniformTypeIdentifiers
 import AuraTubeCore
 
+enum SidebarDestination: Hashable, Sendable {
+    case nowPlaying
+    case channels
+    case history
+    case playlist(String)
+}
+
 struct AppToastMessage: Equatable, Identifiable {
     let id = UUID()
     let text: String
@@ -26,21 +33,36 @@ final class AppStore {
 
     var state: PersistedAppState
 
-    // Workspace & Navigation state
-    var rightActiveTab: ActiveWorkspaceTab = .library
-    var selectedPlaylistId: String?
+    // Workspace & Navigation state (Apple HIG NavigationSplitView + Inspector)
+    var selectedDestination: SidebarDestination? = .nowPlaying
     var selectedChannelFilter: String = "all"
     var channelEpisodeOrder: [String] = []
+    var toolbarSearchText: String = ""
 
-    // Popovers, sheets & async indicators
+    // Popovers, inspector, sheets & async indicators
     var isAddContentPopoverPresented: Bool = false
-    var isQueueSheetPresented: Bool = false
+    var isQueueInspectorPresented: Bool = false
+    var isImmersiveFocusMode: Bool = false
+    var isNewPlaylistSheetPresented: Bool = false
     var trackForAddToPlaylistModal: Track?
     var isResolvingURL: Bool = false
     var isParsingVGM: Bool = false
     var isSubscribingChannel: Bool = false
     var isRefreshingFeed: Bool = false
     var toast: AppToastMessage?
+
+    // Legacy compatibility helpers
+    var selectedPlaylistId: String? {
+        get {
+            if case .playlist(let id) = selectedDestination { return id }
+            return state.playlists.first?.id
+        }
+        set {
+            if let id = newValue {
+                selectedDestination = .playlist(id)
+            }
+        }
+    }
 
     private var saveTask: Task<Void, Never>?
     private var toastTask: Task<Void, Never>?
@@ -60,7 +82,7 @@ final class AppStore {
 
         let loaded = persistence.loadState()
         self.state = loaded
-        self.selectedPlaylistId = loaded.playlists.first?.id
+        self.selectedDestination = .nowPlaying
 
         attachPlaybackCallbacks()
     }
@@ -351,9 +373,7 @@ final class AppStore {
             tracks: state.queue
         )
         state.playlists = res.playlists
-        selectedPlaylistId = res.created.id
-        rightActiveTab = .library
-        isQueueSheetPresented = false
+        selectedDestination = .playlist(res.created.id)
         scheduleSave()
         notify("Cola guardada como lista \"\(res.created.name)\"")
     }
@@ -369,7 +389,7 @@ final class AppStore {
             description: "Lista personalizada"
         )
         state.playlists = res.playlists
-        selectedPlaylistId = res.created.id
+        selectedDestination = .playlist(res.created.id)
         scheduleSave()
         notify("Lista \"\(trimmed)\" creada")
     }
@@ -416,8 +436,8 @@ final class AppStore {
 
     func deletePlaylist(id: String) {
         state.playlists.removeAll { $0.id == id }
-        if selectedPlaylistId == id {
-            selectedPlaylistId = state.playlists.first?.id
+        if case .playlist(let currentId) = selectedDestination, currentId == id {
+            selectedDestination = state.playlists.first.map { .playlist($0.id) } ?? .nowPlaying
         }
         scheduleSave()
         notify("Lista eliminada")
@@ -442,6 +462,12 @@ final class AppStore {
             toIndex: toIndex
         )
         scheduleSave()
+    }
+
+    func movePlaylistTrackOffsets(playlistId: String, from source: IndexSet, to destination: Int) {
+        guard let fromIdx = source.first else { return }
+        let targetIdx = destination > fromIdx ? destination - 1 : destination
+        reorderPlaylistTrack(playlistId: playlistId, fromIndex: fromIdx, toIndex: targetIdx)
     }
 
     // MARK: - Listening History Operations
@@ -490,7 +516,7 @@ final class AppStore {
                 (currentTrack.channelId != nil && $0.channelId == currentTrack.channelId)
             }) {
                 selectedChannelFilter = matched.channelId
-                rightActiveTab = .channels
+                selectedDestination = .channels
             }
             return
         }

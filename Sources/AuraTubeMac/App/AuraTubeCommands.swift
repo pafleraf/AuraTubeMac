@@ -1,7 +1,7 @@
 import SwiftUI
 import AuraTubeCore
 
-/// Native macOS menu bar commands and keyboard shortcuts for AuraTube.
+/// Native macOS menu bar commands and keyboard shortcuts for AuraTube (Apple HIG).
 struct AuraTubeCommands: Commands {
     let store: AppStore
 
@@ -11,6 +11,11 @@ struct AuraTubeCommands: Commands {
                 store.isAddContentPopoverPresented = true
             }
             .keyboardShortcut("n", modifiers: [.command])
+
+            Button("Nueva lista de reproducción…") {
+                store.isNewPlaylistSheetPresented = true
+            }
+            .keyboardShortcut("n", modifiers: [.command, .shift])
 
             Button("Pegar enlace de YouTube y reproducir") {
                 Task { _ = await store.pasteAndPlayFromClipboard() }
@@ -71,23 +76,34 @@ struct AuraTubeCommands: Commands {
             .keyboardShortcut("m", modifiers: [.command, .option])
         }
 
-        CommandMenu("Biblioteca") {
-            Button("Mostrar cola de reproducción") {
-                store.isQueueSheetPresented.toggle()
+        CommandMenu("Visualización") {
+            Button(store.isQueueInspectorPresented ? "Ocultar cola de reproducción" : "Mostrar cola de reproducción") {
+                store.isQueueInspectorPresented.toggle()
             }
             .keyboardShortcut("l", modifiers: [.command])
 
+            Button(store.isImmersiveFocusMode ? "Salir de modo enfoque" : "Modo enfoque inmersivo") {
+                store.selectedDestination = .nowPlaying
+                store.isImmersiveFocusMode.toggle()
+            }
+            .keyboardShortcut("f", modifiers: [.command, .option])
+
             Divider()
 
-            Button("Ver Biblioteca (Listas e Historial)") {
-                store.rightActiveTab = .library
+            Button("En reproducción") {
+                store.selectedDestination = .nowPlaying
             }
             .keyboardShortcut("1", modifiers: [.command])
 
-            Button("Ver Canales") {
-                store.rightActiveTab = .channels
+            Button("Canales") {
+                store.selectedDestination = .channels
             }
             .keyboardShortcut("2", modifiers: [.command])
+
+            Button("Historial") {
+                store.selectedDestination = .history
+            }
+            .keyboardShortcut("3", modifiers: [.command])
 
             Divider()
 

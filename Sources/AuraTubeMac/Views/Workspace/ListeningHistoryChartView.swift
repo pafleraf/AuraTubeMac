@@ -86,7 +86,7 @@ struct ListeningHistoryChartView: View {
                 .cornerRadius(5)
                 .annotation(position: .top, spacing: 3) {
                     Text(shortValueLabel(point.totalSeconds))
-                        .font(.system(size: 10, design: .monospaced))
+                        .font(.caption2.monospaced())
                         .foregroundStyle(point.isToday ? Color.primary : Color.secondary)
                 }
             }

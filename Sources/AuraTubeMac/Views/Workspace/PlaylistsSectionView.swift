@@ -1,253 +1,260 @@
 import SwiftUI
 import AuraTubeCore
 
-/// Playlists section inside the unified Biblioteca view.
+/// Dedicated macOS HIG Playlist detail view opened directly from the Sidebar.
+/// Features a hero playlist header, native `List` with drag & drop `.onMove` reordering,
+/// toolbar `.searchable` filtering, progressive hover actions, and native `.contextMenu`.
 struct PlaylistsSectionView: View {
     let store: AppStore
+    let playlist: Playlist
+    let searchQuery: String
 
-    @State private var isCreatingPlaylist = false
-    @State private var newPlaylistName = ""
-    @State private var playlistPendingDeletion: Playlist?
+    @State private var selectedVideoId: String?
+    @State private var hoveredVideoId: String?
+    @State private var showDeleteConfirmation: Bool = false
+
+    private var filteredTracks: [(index: Int, track: Track)] {
+        let enumerated = Array(playlist.tracks.enumerated()).map { (index: $0.offset, track: $0.element) }
+        let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return enumerated }
+        let needle = trimmed.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+        return enumerated.filter { entry in
+            entry.track.title.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current).contains(needle) ||
+            entry.track.author.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current).contains(needle)
+        }
+    }
+
+    private var totalDurationSeconds: Double {
+        playlist.tracks.reduce(0) { $0 + max(0, $1.durationSeconds) }
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // Section Header
-            HStack {
-                Label("Listas de reproducción", systemImage: "music.note.list")
-                    .font(.headline)
-                Spacer()
-                Button {
-                    isCreatingPlaylist.toggle()
-                } label: {
-                    Label("Nueva lista", systemImage: "plus")
-                        .font(.caption.weight(.medium))
+        VStack(spacing: 0) {
+            // Native Playlist Hero Header
+            HStack(alignment: .center, spacing: 16) {
+                if let leadTrack = playlist.tracks.first {
+                    TrackArtworkView(track: leadTrack, size: 78, cornerRadius: 12)
+                        .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
+                } else {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color.accentColor.opacity(0.14))
+                        .frame(width: 78, height: 78)
+                        .overlay {
+                            Image(systemName: "music.note.list")
+                                .font(.title)
+                                .foregroundStyle(Color.accentColor)
+                        }
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
 
-            if isCreatingPlaylist {
-                HStack(spacing: 8) {
-                    TextField("Nombre de la nueva lista…", text: $newPlaylistName)
-                        .textFieldStyle(.roundedBorder)
-                        .onSubmit(submitNewPlaylist)
-                    Button("Crear", action: submitNewPlaylist)
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.small)
-                        .disabled(newPlaylistName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    Button("Cancelar") {
-                        newPlaylistName = ""
-                        isCreatingPlaylist = false
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("LISTA DE REPRODUCCIÓN")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+
+                    Text(playlist.name)
+                        .font(.title2.weight(.bold))
+                        .lineLimit(1)
+
+                    HStack(spacing: 6) {
+                        if !playlist.description.isEmpty {
+                            Text(playlist.description)
+                                .lineLimit(1)
+                            Text("·")
+                        }
+                        Text("\(playlist.tracks.count) \(playlist.tracks.count == 1 ? "pista" : "pistas")")
+                            .monospacedDigit()
+                        if totalDurationSeconds > 0 {
+                            Text("·")
+                            Text(TimeFormatting.formatDuration(totalDurationSeconds))
+                                .monospacedDigit()
+                        }
                     }
-                    .controlSize(.small)
-                }
-            }
-
-            // Horizontal Playlist Selector Pills
-            if store.state.playlists.isEmpty {
-                Text("No hay listas todavía. Crea una o guarda tu cola actual.")
-                    .font(.subheadline)
+                    .font(.caption)
                     .foregroundStyle(.secondary)
-                    .padding(.vertical, 8)
-            } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(store.state.playlists) { playlist in
-                            let isSelected = store.activePlaylist?.id == playlist.id
-                            Button {
-                                store.selectedPlaylistId = playlist.id
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Text(playlist.name)
-                                        .font(.subheadline.weight(isSelected ? .semibold : .regular))
-                                        .lineLimit(1)
-                                    Text("\(playlist.tracks.count)")
-                                        .font(.caption2.monospacedDigit())
-                                        .padding(.horizontal, 5)
-                                        .padding(.vertical, 1)
-                                        .background(
-                                            Capsule().fill(isSelected ? Color.black.opacity(0.18) : Color.primary.opacity(0.08))
-                                        )
-                                }
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 7)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .fill(isSelected ? Color.accentColor : Color.primary.opacity(0.06))
-                                )
-                                .foregroundStyle(isSelected ? Color.black : Color.primary)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
                 }
 
-                // Active Playlist Detail Card
-                if let active = store.activePlaylist {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(alignment: .center, spacing: 10) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(active.name)
-                                    .font(.subheadline.weight(.semibold))
-                                if !active.description.isEmpty {
-                                    Text(active.description)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
-                            }
+                Spacer()
 
-                            Spacer()
-
-                            Button {
-                                store.playEntirePlaylist(active, startIndex: 0)
-                            } label: {
-                                Label("Reproducir", systemImage: "play.fill")
-                                    .font(.caption.weight(.semibold))
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.small)
-                            .disabled(active.tracks.isEmpty)
-
-                            Button(role: .destructive) {
-                                playlistPendingDeletion = active
-                            } label: {
-                                Image(systemName: "trash")
-                                    .font(.caption)
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .help("Eliminar lista")
-                        }
-
-                        if active.tracks.isEmpty {
-                            Text("Esta lista está vacía. Usa el botón \"Guardar\" en cualquier pista para añadirla aquí.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .padding(.vertical, 6)
-                        } else {
-                            LazyVStack(spacing: 4) {
-                                ForEach(Array(active.tracks.enumerated()), id: \.element.videoId) { idx, track in
-                                    playlistTrackRow(playlist: active, index: idx, track: track)
-                                }
-                            }
-                        }
+                HStack(spacing: 8) {
+                    Button {
+                        store.playEntirePlaylist(playlist, startIndex: 0)
+                    } label: {
+                        Label("Reproducir", systemImage: "play.fill")
                     }
-                    .padding(14)
-                    .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Color.primary.opacity(0.035))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
-                            )
-                    )
+                    .buttonStyle(.borderedProminent)
+                    .disabled(playlist.tracks.isEmpty)
+
+                    Menu {
+                        Button(role: .destructive) {
+                            showDeleteConfirmation = true
+                        } label: {
+                            Label("Eliminar lista…", systemImage: "trash")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .menuStyle(.borderlessButton)
+                    .frame(width: 28)
+                    .help("Opciones de la lista")
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
+
+            Divider()
+
+            // Native Reorderable Track List
+            if playlist.tracks.isEmpty {
+                ContentUnavailableView(
+                    "Lista vacía",
+                    systemImage: "music.note.list",
+                    description: Text("Usa \"Guardar en lista\" en cualquier pista o episodio para añadirlo aquí.")
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if filteredTracks.isEmpty {
+                ContentUnavailableView.search(text: searchQuery)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                let canReorder = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                List(selection: $selectedVideoId) {
+                    ForEach(filteredTracks, id: \.track.videoId) { entry in
+                        trackRow(index: entry.index, track: entry.track)
+                            .tag(entry.track.videoId)
+                    }
+                    .onMove { source, destination in
+                        guard canReorder else { return }
+                        store.movePlaylistTrackOffsets(playlistId: playlist.id, from: source, to: destination)
+                    }
+                }
+                .listStyle(.inset(alternatesRowBackgrounds: true))
+                .onKeyPress(.return) {
+                    if let selectedVideoId,
+                       let match = filteredTracks.first(where: { $0.track.videoId == selectedVideoId }) {
+                        store.playEntirePlaylist(playlist, startIndex: match.index)
+                        return .handled
+                    }
+                    return .ignored
                 }
             }
         }
         .confirmationDialog(
-            "¿Eliminar lista \"\(playlistPendingDeletion?.name ?? "")\"?",
-            isPresented: Binding(
-                get: { playlistPendingDeletion != nil },
-                set: { if !$0 { playlistPendingDeletion = nil } }
-            ),
+            "¿Eliminar lista \"\(playlist.name)\"?",
+            isPresented: $showDeleteConfirmation,
             titleVisibility: .visible
         ) {
             Button("Eliminar lista", role: .destructive) {
-                if let pl = playlistPendingDeletion {
-                    store.deletePlaylist(id: pl.id)
-                }
-                playlistPendingDeletion = nil
+                store.deletePlaylist(id: playlist.id)
             }
-            Button("Cancelar", role: .cancel) {
-                playlistPendingDeletion = nil
-            }
+            Button("Cancelar", role: .cancel) {}
         }
     }
 
-    private func playlistTrackRow(playlist: Playlist, index: Int, track: Track) -> some View {
+    private func trackRow(index: Int, track: Track) -> some View {
         let isCurrent = store.currentTrack?.videoId == track.videoId
+        let isHovered = hoveredVideoId == track.videoId
 
-        return HStack(spacing: 10) {
-            TrackArtworkView(track: track, size: 38, cornerRadius: 8)
+        return HStack(spacing: 12) {
+            Text("\(index + 1)")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.tertiary)
+                .frame(width: 24, alignment: .trailing)
+
+            TrackArtworkView(track: track, size: 38, cornerRadius: 7)
+                .overlay {
+                    if isCurrent {
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(.black.opacity(0.45))
+                        Image(systemName: store.playback.isPlaying ? "waveform" : "pause.fill")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.white)
+                    }
+                }
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(track.title)
-                    .font(.subheadline.weight(isCurrent ? .semibold : .regular))
+                    .font(.body.weight(isCurrent ? .semibold : .regular))
                     .foregroundStyle(isCurrent ? Color.accentColor : .primary)
                     .lineLimit(1)
 
-                HStack(spacing: 5) {
-                    Text(track.author).lineLimit(1)
-                    Text("·")
-                    Text(TimeFormatting.formatDuration(track.durationSeconds)).monospacedDigit()
+                Text(track.author)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 8)
+
+            if isHovered {
+                HStack(spacing: 6) {
+                    Button {
+                        store.enqueueSingleTrack(track)
+                    } label: {
+                        Image(systemName: "text.append")
+                            .font(.caption)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("Añadir a la cola")
+
+                    Menu {
+                        trackContextMenu(index: index, track: track)
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.caption)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .frame(width: 24)
                 }
-                .font(.caption)
+            }
+
+            Text(TimeFormatting.formatDuration(track.durationSeconds))
+                .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
-            }
-
-            Spacer()
-
-            HStack(spacing: 4) {
-                if index > 0 {
-                    Button {
-                        store.reorderPlaylistTrack(playlistId: playlist.id, fromIndex: index, toIndex: index - 1)
-                    } label: {
-                        Image(systemName: "chevron.up")
-                            .font(.caption2)
-                    }
-                    .buttonStyle(.borderless)
-                    .help("Subir")
-                }
-
-                if index < playlist.tracks.count - 1 {
-                    Button {
-                        store.reorderPlaylistTrack(playlistId: playlist.id, fromIndex: index, toIndex: index + 1)
-                    } label: {
-                        Image(systemName: "chevron.down")
-                            .font(.caption2)
-                    }
-                    .buttonStyle(.borderless)
-                    .help("Bajar")
-                }
-
-                Button {
-                    store.enqueueSingleTrack(track)
-                } label: {
-                    Image(systemName: "text.append")
-                        .font(.caption)
-                }
-                .buttonStyle(.borderless)
-                .help("Añadir a la cola")
-
-                Button {
-                    store.removeTrackFromPlaylist(playlistId: playlist.id, videoId: track.videoId)
-                } label: {
-                    Image(systemName: "minus.circle")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.borderless)
-                .help("Quitar de la lista")
-            }
+                .frame(minWidth: 44, alignment: .trailing)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(isCurrent ? Color.accentColor.opacity(0.10) : Color.clear)
-        )
+        .padding(.vertical, 3)
         .contentShape(Rectangle())
-        .onTapGesture {
+        .onHover { hovering in
+            hoveredVideoId = hovering ? track.videoId : (hoveredVideoId == track.videoId ? nil : hoveredVideoId)
+        }
+        .onTapGesture(count: 2) {
             store.playEntirePlaylist(playlist, startIndex: index)
+        }
+        .onTapGesture(count: 1) {
+            selectedVideoId = track.videoId
+            store.playEntirePlaylist(playlist, startIndex: index)
+        }
+        .contextMenu {
+            trackContextMenu(index: index, track: track)
         }
     }
 
-    private func submitNewPlaylist() {
-        let trimmed = newPlaylistName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        store.createPlaylist(name: trimmed)
-        newPlaylistName = ""
-        isCreatingPlaylist = false
+    @ViewBuilder
+    private func trackContextMenu(index: Int, track: Track) -> some View {
+        Button {
+            store.playEntirePlaylist(playlist, startIndex: index)
+        } label: {
+            Label("Reproducir desde aquí", systemImage: "play.fill")
+        }
+
+        Button {
+            store.enqueueSingleTrack(track)
+        } label: {
+            Label("Añadir a la cola", systemImage: "text.append")
+        }
+
+        Button {
+            store.trackForAddToPlaylistModal = track
+        } label: {
+            Label("Añadir a otra lista…", systemImage: "text.badge.plus")
+        }
+
+        Divider()
+
+        Button(role: .destructive) {
+            store.removeTrackFromPlaylist(playlistId: playlist.id, videoId: track.videoId)
+        } label: {
+            Label("Quitar de esta lista", systemImage: "minus.circle")
+        }
     }
 }
