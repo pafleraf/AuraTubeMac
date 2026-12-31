@@ -186,41 +186,43 @@ struct ChannelsPanelView: View {
 
             Spacer(minLength: 8)
 
-            // Progressive disclosure: show quick actions on hover
-            if isHovered {
-                HStack(spacing: 6) {
-                    Button {
-                        store.enqueueSingleTrack(episode.asTrack, duplicateMsg: "El episodio ya está en la cola")
-                    } label: {
-                        Image(systemName: "text.append")
-                            .font(.caption)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .help("Añadir a la cola")
-
-                    Button {
-                        store.trackForAddToPlaylistModal = episode.asTrack
-                    } label: {
-                        Image(systemName: "text.badge.plus")
-                            .font(.caption)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .help("Guardar en lista")
-
-                    Menu {
-                        episodeMenuItems(episode)
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.caption)
-                    }
-                    .menuStyle(.borderlessButton)
-                    .frame(width: 24)
+            // Stable layout (opacity-only hover) prevents vertical/horizontal row jitter
+            HStack(spacing: 6) {
+                Button {
+                    store.enqueueSingleTrack(episode.asTrack, duplicateMsg: "El episodio ya está en la cola")
+                } label: {
+                    Label("Cola", systemImage: "text.append")
+                        .font(.caption.weight(.medium))
                 }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help("Añadir episodio a la cola")
+
+                Button {
+                    store.trackForAddToPlaylistModal = episode.asTrack
+                } label: {
+                    Label("Lista", systemImage: "text.badge.plus")
+                        .font(.caption.weight(.medium))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help("Guardar episodio en una lista")
+
+                Menu {
+                    episodeMenuItems(episode)
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.caption)
+                }
+                .menuStyle(.borderlessButton)
+                .frame(width: 24)
+                .help("Más opciones")
             }
+            .fixedSize()
+            .opacity(isHovered ? 1 : 0)
+            .allowsHitTesting(isHovered)
         }
-        .padding(.vertical, 4)
+        .frame(minHeight: 46)
         .contentShape(Rectangle())
         .onHover { hovering in
             hoveredEpisodeId = hovering ? episode.id : (hoveredEpisodeId == episode.id ? nil : hoveredEpisodeId)

@@ -698,36 +698,38 @@ struct ZopharBrowserView: View {
 
             Spacer(minLength: 8)
 
-            if isHovered {
-                HStack(spacing: 6) {
-                    Button {
-                        store.enqueueSingleTrack(track, duplicateMsg: "Esta pista ya está en la cola")
-                    } label: {
-                        Image(systemName: "text.append")
-                            .font(.caption)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .help("Añadir a la cola")
-
-                    Button {
-                        store.trackForAddToPlaylistModal = track
-                    } label: {
-                        Image(systemName: "text.badge.plus")
-                            .font(.caption)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .help("Guardar en lista")
+            // Keep action buttons permanently in layout (opacity-only hover) so row height & width never jitter
+            HStack(spacing: 6) {
+                Button {
+                    store.enqueueSingleTrack(track, duplicateMsg: "Esta pista ya está en la cola")
+                } label: {
+                    Label("Cola", systemImage: "text.append")
+                        .font(.caption.weight(.medium))
                 }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help("Añadir esta pista al final de la cola de reproducción")
+
+                Button {
+                    store.trackForAddToPlaylistModal = track
+                } label: {
+                    Label("Lista", systemImage: "text.badge.plus")
+                        .font(.caption.weight(.medium))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help("Guardar esta pista en una lista de reproducción")
             }
+            .fixedSize()
+            .opacity(isHovered ? 1 : 0)
+            .allowsHitTesting(isHovered)
 
             Text(TimeFormatting.formatDuration(entry.durationSeconds))
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .frame(minWidth: 44, alignment: .trailing)
         }
-        .padding(.vertical, 3)
+        .frame(minHeight: 30)
         .contentShape(Rectangle())
         .onHover { hovering in
             hoveredTrackId = hovering ? entry.id : (hoveredTrackId == entry.id ? nil : hoveredTrackId)

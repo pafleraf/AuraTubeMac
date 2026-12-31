@@ -184,35 +184,37 @@ struct PlaylistsSectionView: View {
 
             Spacer(minLength: 8)
 
-            if isHovered {
-                HStack(spacing: 6) {
-                    Button {
-                        store.enqueueSingleTrack(track)
-                    } label: {
-                        Image(systemName: "text.append")
-                            .font(.caption)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .help("Añadir a la cola")
-
-                    Menu {
-                        trackContextMenu(index: index, track: track)
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.caption)
-                    }
-                    .menuStyle(.borderlessButton)
-                    .frame(width: 24)
+            HStack(spacing: 6) {
+                Button {
+                    store.enqueueSingleTrack(track)
+                } label: {
+                    Label("Cola", systemImage: "text.append")
+                        .font(.caption.weight(.medium))
                 }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help("Añadir pista a la cola")
+
+                Menu {
+                    trackContextMenu(index: index, track: track)
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.caption)
+                }
+                .menuStyle(.borderlessButton)
+                .frame(width: 24)
+                .help("Más opciones")
             }
+            .fixedSize()
+            .opacity(isHovered ? 1 : 0)
+            .allowsHitTesting(isHovered)
 
             Text(TimeFormatting.formatDuration(track.durationSeconds))
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .frame(minWidth: 44, alignment: .trailing)
         }
-        .padding(.vertical, 3)
+        .frame(minHeight: 42)
         .contentShape(Rectangle())
         .onHover { hovering in
             hoveredVideoId = hovering ? track.videoId : (hoveredVideoId == track.videoId ? nil : hoveredVideoId)

@@ -133,40 +133,42 @@ struct HistorySectionView: View {
 
             Spacer(minLength: 8)
 
-            if isHovered {
-                HStack(spacing: 6) {
-                    Button {
-                        store.enqueueSingleTrack(item.track)
-                    } label: {
-                        Image(systemName: "text.append")
-                            .font(.caption)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .help("Añadir a la cola")
-
-                    Button {
-                        store.trackForAddToPlaylistModal = item.track
-                    } label: {
-                        Image(systemName: "text.badge.plus")
-                            .font(.caption)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .help("Guardar en lista")
-
-                    Menu {
-                        historyContextMenu(item: item, savedSec: savedSec)
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.caption)
-                    }
-                    .menuStyle(.borderlessButton)
-                    .frame(width: 24)
+            HStack(spacing: 6) {
+                Button {
+                    store.enqueueSingleTrack(item.track)
+                } label: {
+                    Label("Cola", systemImage: "text.append")
+                        .font(.caption.weight(.medium))
                 }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help("Añadir pista a la cola")
+
+                Button {
+                    store.trackForAddToPlaylistModal = item.track
+                } label: {
+                    Label("Lista", systemImage: "text.badge.plus")
+                        .font(.caption.weight(.medium))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help("Guardar pista en una lista")
+
+                Menu {
+                    historyContextMenu(item: item, savedSec: savedSec)
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.caption)
+                }
+                .menuStyle(.borderlessButton)
+                .frame(width: 24)
+                .help("Más opciones")
             }
+            .fixedSize()
+            .opacity(isHovered ? 1 : 0)
+            .allowsHitTesting(isHovered)
         }
-        .padding(.vertical, 3)
+        .frame(minHeight: 44)
         .contentShape(Rectangle())
         .onHover { hovering in
             hoveredItemId = hovering ? item.id : (hoveredItemId == item.id ? nil : hoveredItemId)

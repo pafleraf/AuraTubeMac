@@ -177,30 +177,33 @@ struct QueueInspectorView: View {
 
             Spacer(minLength: 4)
 
-            if isHovered {
-                HStack(spacing: 4) {
-                    Button {
-                        store.trackForAddToPlaylistModal = entry.track
-                    } label: {
-                        Image(systemName: "text.badge.plus")
-                            .font(.caption)
-                    }
-                    .buttonStyle(.borderless)
-                    .help("Guardar en lista")
-
-                    Button {
-                        store.removeQueueTrack(at: entry.realIdx)
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.borderless)
-                    .help("Quitar de la cola")
+            HStack(spacing: 4) {
+                Button {
+                    store.trackForAddToPlaylistModal = entry.track
+                } label: {
+                    Image(systemName: "text.badge.plus")
+                        .font(.caption)
+                        .frame(width: 22, height: 22)
                 }
+                .buttonStyle(.borderless)
+                .help("Guardar pista en una lista")
+
+                Button {
+                    store.removeQueueTrack(at: entry.realIdx)
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 22, height: 22)
+                }
+                .buttonStyle(.borderless)
+                .help("Quitar pista de la cola")
             }
+            .fixedSize()
+            .opacity(isHovered ? 1 : 0)
+            .allowsHitTesting(isHovered)
         }
-        .padding(.vertical, 3)
+        .frame(minHeight: 42)
         .contentShape(Rectangle())
         .onHover { hovering in
             hoveredVideoId = hovering ? entry.id : (hoveredVideoId == entry.id ? nil : hoveredVideoId)
