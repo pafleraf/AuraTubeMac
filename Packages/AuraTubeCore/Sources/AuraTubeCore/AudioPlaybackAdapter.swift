@@ -4,6 +4,7 @@ import Foundation
 public enum PlaybackAdapterKind: String, Codable, Sendable, Equatable {
     case youtubeNativeAVPlayer = "youtube-native-avplayer"
     case youtubeWebBridge = "youtube-web-bridge"
+    case directHTTPStream = "direct-http-stream"
     case localVgm = "local-vgm"
 }
 

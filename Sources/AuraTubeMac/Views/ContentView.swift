@@ -23,6 +23,8 @@ struct ContentView: View {
             return "Canales"
         case .history:
             return "Historial"
+        case .zophar:
+            return "Zophar Music"
         case .playlist(let id):
             return store.state.playlists.first(where: { $0.id == id })?.name ?? "Lista"
         }
@@ -34,6 +36,8 @@ struct ContentView: View {
             return "Buscar episodios o canales"
         case .history:
             return "Buscar en el historial"
+        case .zophar:
+            return "Filtrar directorio de Zophar"
         case .playlist:
             return "Filtrar pistas de esta lista"
         case .nowPlaying:
@@ -222,6 +226,9 @@ struct ContentView: View {
 
                 Label("Historial", systemImage: "clock.arrow.circlepath")
                     .tag(SidebarDestination.history)
+
+                Label("Zophar Music", systemImage: "gamecontroller")
+                    .tag(SidebarDestination.zophar)
             }
 
             Section {
@@ -284,6 +291,9 @@ struct ContentView: View {
 
         case .history:
             HistorySectionView(store: store, searchQuery: store.toolbarSearchText)
+
+        case .zophar:
+            ZopharBrowserView(store: store, searchQuery: store.toolbarSearchText)
 
         case .playlist(let id):
             if let playlist = store.state.playlists.first(where: { $0.id == id }) {

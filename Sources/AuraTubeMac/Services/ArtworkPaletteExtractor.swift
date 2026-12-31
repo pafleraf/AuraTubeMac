@@ -48,31 +48,29 @@ actor ArtworkPaletteExtractor {
     func palette(for track: Track?) async -> ArtworkPalette {
         guard let track else { return .fallback }
 
-        if track.isLocalVgmTrack {
-            return vgmPalette(for: track)
-        }
-
         let key = track.thumbnailUrl.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty,
-              let url = URL(string: key),
-              url.scheme == "https" || url.scheme == "http" else {
-            return .fallback
-        }
-
-        if let cached = cache[key] {
-            return cached
-        }
-
-        do {
-            var request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 10)
-            request.setValue("AuraTubeMac/1.1", forHTTPHeaderField: "User-Agent")
-            let (data, _) = try await URLSession.shared.data(for: request)
-            if let extracted = Self.extractPalette(from: data) {
-                cache[key] = extracted
-                return extracted
+        if !key.isEmpty,
+           let url = URL(string: key),
+           url.scheme == "https" || url.scheme == "http" {
+            if let cached = cache[key] {
+                return cached
             }
-        } catch {
-            // Fall through to deterministic fallback
+
+            do {
+                var request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 10)
+                request.setValue("AuraTubeMac/1.1", forHTTPHeaderField: "User-Agent")
+                let (data, _) = try await URLSession.shared.data(for: request)
+                if let extracted = Self.extractPalette(from: data) {
+                    cache[key] = extracted
+                    return extracted
+                }
+            } catch {
+                // Fall through to VGM hardware palette or default fallback
+            }
+        }
+
+        if track.isLocalVgmTrack || track.vgmMetadata != nil {
+            return vgmPalette(for: track)
         }
 
         return .fallback

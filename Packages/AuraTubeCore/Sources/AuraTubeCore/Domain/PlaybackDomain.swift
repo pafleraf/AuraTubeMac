@@ -56,6 +56,12 @@ public enum PlaybackDomain {
             return .resolved(source: streamUrl, adapter: .localVgm)
         }
 
+        if track.sourceMode == .direct,
+           let streamUrl = track.audioStreamUrl,
+           (streamUrl.hasPrefix("https://") || streamUrl.hasPrefix("http://")) {
+            return .resolved(source: streamUrl, adapter: .directHTTPStream)
+        }
+
         return .resolved(source: track.videoId, adapter: .youtubeWebBridge)
     }
 

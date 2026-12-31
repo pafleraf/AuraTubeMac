@@ -13,6 +13,10 @@ Aplicación nativa de macOS escrita en **Swift 6** y **SwiftUI**, adaptada desde
   - Si `yt-dlp` no está instalado o falla una extracción, conmuta silenciosamente al puente `WKWebView` en loopback `127.0.0.1`.
   - Resuelve metadatos directamente vía `oEmbed` y feeds RSS XML públicos (con resolución automática de `@handle` a `UC...`).
 - **Segundo plano indestructible:** Al cerrar la ventana principal con `⌘W` o el botón rojo, la app sigue activa en la barra de menús (`MenuBarExtra`) y el audio continúa sin cortes en cualquiera de los motores.
+- **Explorador integrado de Zophar's Domain Music (`zophar.net/music`):**
+  - Árbol de directorios navegable (`Sistemas → Juegos → Pistas`) con filtro rápido *Solo VGM / VGZ* vs. *Todos los sistemas*, paginación y búsqueda global en Zophar.
+  - Streaming HTTP/2 directo de pistas con el compresor **Core Audio DSP** en tiempo real (`-X.X dB`) e importación bajo demanda del paquete original `*(EMU).zophar.zip` con archivos `.vgm`/`.vgz` en caché local.
+  - Importación automática de la **carátula real del juego** (`thumbs_large`) con extracción de paleta cromática para la vista inmersiva *En reproducción* y el Centro de control de macOS.
 - **Reproductor nativo `.vgm` / `.vgz` en Core Audio:** Descompresión GZIP nativa (`zlib`), lectura de tags GD3 UTF-16LE, detección de 18 chips de sonido retro y sintetizador en Swift puro conectado a `AVAudioEngine` → `AVAudioUnitTimePitch` → `AVAudioUnitEffect` (`DynamicsProcessor`). Los archivos importados se guardan en caché local (`~/Library/Application Support/AuraTube/VGM/`) para sobrevivir reinicios.
 - **Interfaz nativa siguiendo Apple Human Interface Guidelines (HIG):**
   - Estructura **`NavigationSplitView`** borde a borde con barra lateral translúcida (*En reproducción*, *Canales* con badge nativo, *Historial* y *Listas* directamente navegables).
@@ -48,7 +52,7 @@ Aplicación nativa de macOS escrita en **Swift 6** y **SwiftUI**, adaptada desde
 | `⌘ L` | Mostrar / Ocultar inspector de Cola |
 | `⌥ ⌘ F` | Modo enfoque inmersivo |
 | `⌘ F` | Buscar en la sección activa (toolbar) |
-| `⌘ 1` / `⌘ 2` / `⌘ 3` | En reproducción / Canales / Historial |
+| `⌘ 1` / `⌘ 2` / `⌘ 3` / `⌘ 4` | En reproducción / Canales / Historial / Zophar Music |
 | `⇧ ⌘ N` | Nueva lista de reproducción |
 | `⇧ ⌘ R` | Actualizar feeds RSS de canales |
 | `⇧ ⌘ E` | Exportar copia de seguridad JSON |

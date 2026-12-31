@@ -105,6 +105,11 @@ struct AuraTubeCommands: Commands {
             }
             .keyboardShortcut("3", modifiers: [.command])
 
+            Button("Zophar Music (VGM/VGZ)") {
+                store.selectedDestination = .zophar
+            }
+            .keyboardShortcut("4", modifiers: [.command])
+
             Divider()
 
             Button("Actualizar feeds de canales") {

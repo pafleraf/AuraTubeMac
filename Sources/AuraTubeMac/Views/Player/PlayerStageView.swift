@@ -73,9 +73,8 @@ struct PlayerStageView: View {
         let artworkOpacity: Double = colorScheme == .dark ? 0.22 : 0.11
 
         ZStack {
-            // Subtle blurred artwork texture for true organic color bleed
+            // Subtle blurred artwork texture for true organic color bleed (YouTube thumbnails & Zophar game covers)
             if let track = currentTrack,
-               !track.isLocalVgmTrack,
                let url = URL(string: track.thumbnailUrl),
                url.scheme == "https" || url.scheme == "http" {
                 AsyncImage(url: url) { phase in
@@ -215,8 +214,7 @@ struct PlayerStageView: View {
                 .allowsHitTesting(false)
 
             // Blurred artwork shadow layer for exact color reflection underneath
-            if !track.isLocalVgmTrack,
-               let url = URL(string: track.thumbnailUrl),
+            if let url = URL(string: track.thumbnailUrl),
                url.scheme == "https" || url.scheme == "http" {
                 AsyncImage(url: url) { phase in
                     if case .success(let image) = phase {
@@ -303,7 +301,7 @@ struct PlayerStageView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.large)
 
-                if !track.isLocalVgmTrack {
+                if !track.isLocalVgmTrack && track.sourceMode != .direct {
                     if store.isCurrentAuthorSubscribed {
                         Button {
                             Task { await store.toggleSubscribeCurrentTrack() }

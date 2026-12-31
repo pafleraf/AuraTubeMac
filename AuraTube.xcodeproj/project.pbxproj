@@ -17,7 +17,9 @@
 		3F5AAB7F26A55A8C2E96653A /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C9BF044BF4945077CE24864 /* SettingsView.swift */; };
 		58567DB67304B9278FE44C2A /* AuraTubeCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 562C37A4416885B6D8CCAB94 /* AuraTubeCommands.swift */; };
 		595EEE9C28E580AB7AD28CDE /* ListeningHistoryChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 348EF393DEEF2A00B00B83B4 /* ListeningHistoryChartView.swift */; };
+		5E43277E96B4BD15DE3833E0 /* ZopharArchiveImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86AE1E257C0CB30504976A2A /* ZopharArchiveImporter.swift */; };
 		6853725E74EFCDA4F27F5948 /* VGMAudioEngineAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A48C41756DA1075CB3B825D9 /* VGMAudioEngineAdapter.swift */; };
+		7735A2B33F5ABBF0B7FB6EBC /* ZopharBrowserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0471254AB73DABAC130F6E34 /* ZopharBrowserView.swift */; };
 		792ADB2084BA767A477D1AE1 /* AuraTubeAppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 786DE7AEF7A70D01A62BE7C9 /* AuraTubeAppDelegate.swift */; };
 		7D7E1B5639819EA570AA7334 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 55CFAA98E44E00674D0E2BE4 /* Assets.xcassets */; };
 		8E9A8609B29F9C7375A1D652 /* ChannelsPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E11133D955BBF16F5A8D789 /* ChannelsPanelView.swift */; };
@@ -30,6 +32,7 @@
 		B758A6339E7417E1F2B2067F /* CoreAudioDynamicsTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99C5595565318490D3F57C8B /* CoreAudioDynamicsTap.swift */; };
 		B90B8E1E7E998A39B7D72ECB /* PlaylistsSectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 148A197D877D4A7B94053A51 /* PlaylistsSectionView.swift */; };
 		B9D74F17E6615704F5938B0F /* NetworkMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 194E09A6B913CCB6B2E1B10C /* NetworkMonitor.swift */; };
+		C4A42C8B26ACCB24BA5645E2 /* DirectAudioStreamAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F1AE38C4D67983AF42B47EA /* DirectAudioStreamAdapter.swift */; };
 		D611E8D0F3ADA81CD42D0123 /* HistorySectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0AC3050B59F8AAEF8A28996 /* HistorySectionView.swift */; };
 		DB68F2ABF17679E6C0FE7AF9 /* YtDlpResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5941BB4134882D7AB183BF1 /* YtDlpResolver.swift */; };
 		E9CA3A5A0FBDE4399C985E40 /* MenuBarPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 034E19662C8C18879484F2D4 /* MenuBarPlayerView.swift */; };
@@ -40,6 +43,7 @@
 
 /* Begin PBXFileReference section */
 		034E19662C8C18879484F2D4 /* MenuBarPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarPlayerView.swift; sourceTree = "<group>"; };
+		0471254AB73DABAC130F6E34 /* ZopharBrowserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZopharBrowserView.swift; sourceTree = "<group>"; };
 		148A197D877D4A7B94053A51 /* PlaylistsSectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistsSectionView.swift; sourceTree = "<group>"; };
 		18670CAEFE06E8A804CC36C2 /* NowPlayingBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingBarView.swift; sourceTree = "<group>"; };
 		194E09A6B913CCB6B2E1B10C /* NetworkMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkMonitor.swift; sourceTree = "<group>"; };
@@ -49,6 +53,7 @@
 		3C8EBC9579E1E482AF147F04 /* AuraTubeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuraTubeApp.swift; sourceTree = "<group>"; };
 		473F7DB4F9079F64BA93A755 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		4C25588E741ECB93F929289D /* PlayerStageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerStageView.swift; sourceTree = "<group>"; };
+		4F1AE38C4D67983AF42B47EA /* DirectAudioStreamAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectAudioStreamAdapter.swift; sourceTree = "<group>"; };
 		55CFAA98E44E00674D0E2BE4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		562C37A4416885B6D8CCAB94 /* AuraTubeCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuraTubeCommands.swift; sourceTree = "<group>"; };
 		6145AE792C1A73F122E08DD0 /* YouTubeNativeAVPlayerAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeNativeAVPlayerAdapter.swift; sourceTree = "<group>"; };
@@ -56,6 +61,7 @@
 		786DE7AEF7A70D01A62BE7C9 /* AuraTubeAppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuraTubeAppDelegate.swift; sourceTree = "<group>"; };
 		7D30DC153E11594FF0B4174B /* AddContentPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddContentPopoverView.swift; sourceTree = "<group>"; };
 		7D6024DA77780BBE7E0360B7 /* PlaybackEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackEngine.swift; sourceTree = "<group>"; };
+		86AE1E257C0CB30504976A2A /* ZopharArchiveImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZopharArchiveImporter.swift; sourceTree = "<group>"; };
 		8A154B44533C7F3415339452 /* LocalLoopbackBridgeServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalLoopbackBridgeServer.swift; sourceTree = "<group>"; };
 		9158AC4041C6C87264E16AAE /* QueueInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueInspectorView.swift; sourceTree = "<group>"; };
 		99C5595565318490D3F57C8B /* CoreAudioDynamicsTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreAudioDynamicsTap.swift; sourceTree = "<group>"; };
@@ -95,6 +101,7 @@
 			isa = PBXGroup;
 			children = (
 				99C5595565318490D3F57C8B /* CoreAudioDynamicsTap.swift */,
+				4F1AE38C4D67983AF42B47EA /* DirectAudioStreamAdapter.swift */,
 				8A154B44533C7F3415339452 /* LocalLoopbackBridgeServer.swift */,
 				FEB6362E2032B7FB319353FE /* NowPlayingController.swift */,
 				7D6024DA77780BBE7E0360B7 /* PlaybackEngine.swift */,
@@ -160,6 +167,7 @@
 			children = (
 				343B70ACD4B8808846ACDDC5 /* ArtworkPaletteExtractor.swift */,
 				194E09A6B913CCB6B2E1B10C /* NetworkMonitor.swift */,
+				86AE1E257C0CB30504976A2A /* ZopharArchiveImporter.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -220,6 +228,7 @@
 				F0AC3050B59F8AAEF8A28996 /* HistorySectionView.swift */,
 				348EF393DEEF2A00B00B83B4 /* ListeningHistoryChartView.swift */,
 				148A197D877D4A7B94053A51 /* PlaylistsSectionView.swift */,
+				0471254AB73DABAC130F6E34 /* ZopharBrowserView.swift */,
 			);
 			path = Workspace;
 			sourceTree = "<group>";
@@ -310,6 +319,7 @@
 				8E9A8609B29F9C7375A1D652 /* ChannelsPanelView.swift in Sources */,
 				0C41094869A1F704AFD6EA4F /* ContentView.swift in Sources */,
 				B758A6339E7417E1F2B2067F /* CoreAudioDynamicsTap.swift in Sources */,
+				C4A42C8B26ACCB24BA5645E2 /* DirectAudioStreamAdapter.swift in Sources */,
 				D611E8D0F3ADA81CD42D0123 /* HistorySectionView.swift in Sources */,
 				595EEE9C28E580AB7AD28CDE /* ListeningHistoryChartView.swift in Sources */,
 				93745414D021A58BF58B7B0A /* LocalLoopbackBridgeServer.swift in Sources */,
@@ -327,6 +337,8 @@
 				F40B226E90A6D66911100774 /* YouTubeNativeAVPlayerAdapter.swift in Sources */,
 				9C290AF06C3F678E70A2AD9D /* YouTubeWKBridgeAdapter.swift in Sources */,
 				DB68F2ABF17679E6C0FE7AF9 /* YtDlpResolver.swift in Sources */,
+				5E43277E96B4BD15DE3833E0 /* ZopharArchiveImporter.swift in Sources */,
+				7735A2B33F5ABBF0B7FB6EBC /* ZopharBrowserView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

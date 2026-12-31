@@ -32,6 +32,7 @@ final class PlaybackEngine {
     let ytDlpResolver: YtDlpResolver
     let nativeYouTubeAdapter: YouTubeNativeAVPlayerAdapter
     let youtubeAdapter: YouTubeWKBridgeAdapter
+    let directHTTPAdapter: DirectAudioStreamAdapter
     let vgmAdapter: VGMAudioEngineAdapter
 
     private(set) var isPlaying: Bool = false
@@ -75,11 +76,13 @@ final class PlaybackEngine {
     init(
         ytDlpResolver: YtDlpResolver = YtDlpResolver(),
         youtubeAdapter: YouTubeWKBridgeAdapter = YouTubeWKBridgeAdapter(),
+        directHTTPAdapter: DirectAudioStreamAdapter = DirectAudioStreamAdapter(),
         vgmAdapter: VGMAudioEngineAdapter = VGMAudioEngineAdapter()
     ) {
         self.ytDlpResolver = ytDlpResolver
         self.nativeYouTubeAdapter = YouTubeNativeAVPlayerAdapter(resolver: ytDlpResolver)
         self.youtubeAdapter = youtubeAdapter
+        self.directHTTPAdapter = directHTTPAdapter
         self.vgmAdapter = vgmAdapter
         wireAdapters()
     }
@@ -100,6 +103,7 @@ final class PlaybackEngine {
         self.ytDlpCustomPath = initialYtDlpPath
 
         nativeYouTubeAdapter.updateCompressorSettings(initialCompressor)
+        directHTTPAdapter.updateCompressorSettings(initialCompressor)
         vgmAdapter.updateCompressorSettings(initialCompressor)
 
         self.nowPlayingController = NowPlayingController(
@@ -154,6 +158,8 @@ final class PlaybackEngine {
             return "Nativo · \(audioQuality.codec) \(audioQuality.bitrateKbps) kbps"
         case .youtubeWebBridge:
             return "WebView · \(audioQuality.codec) \(audioQuality.bitrateKbps) kbps"
+        case .directHTTPStream:
+            return "Zophar · Core Audio directo"
         case .localVgm:
             return "VGM · PCM 44.1 kHz"
         case nil:
@@ -164,13 +170,16 @@ final class PlaybackEngine {
     }
 
     var usesRealCoreAudioDSP: Bool {
-        activeAdapterKind == .youtubeNativeAVPlayer || activeAdapterKind == .localVgm
+        activeAdapterKind == .youtubeNativeAVPlayer
+            || activeAdapterKind == .directHTTPStream
+            || activeAdapterKind == .localVgm
     }
 
     private var activeAdapter: (any AudioPlaybackAdapter)? {
         switch activeAdapterKind {
         case .youtubeNativeAVPlayer: return nativeYouTubeAdapter
         case .youtubeWebBridge: return youtubeAdapter
+        case .directHTTPStream: return directHTTPAdapter
         case .localVgm: return vgmAdapter
         case nil: return nil
         }
@@ -237,6 +246,19 @@ final class PlaybackEngine {
                     await launchAdapter(
                         vgmAdapter,
                         kind: .localVgm,
+                        source: source,
+                        track: track,
+                        startPos: startPos,
+                        autoPlay: autoPlay,
+                        sessionID: sessionID
+                    )
+                    return
+                }
+
+                if baseKind == .directHTTPStream {
+                    await launchAdapter(
+                        directHTTPAdapter,
+                        kind: .directHTTPStream,
                         source: source,
                         track: track,
                         startPos: startPos,
@@ -333,6 +355,7 @@ final class PlaybackEngine {
         } else {
             trackRampScale = 1.0
             nativeYouTubeAdapter.updateCompressorSettings(compressorSettings)
+            directHTTPAdapter.updateCompressorSettings(compressorSettings)
             vgmAdapter.updateCompressorSettings(compressorSettings)
         }
         await applyEffectiveVolumes()
@@ -386,6 +409,7 @@ final class PlaybackEngine {
     private func stopAllAdapters() async {
         await nativeYouTubeAdapter.stop()
         await youtubeAdapter.stop()
+        await directHTTPAdapter.stop()
         await vgmAdapter.stop()
     }
 
@@ -491,6 +515,7 @@ final class PlaybackEngine {
         Task {
             await nativeYouTubeAdapter.setPlaybackRate(sanitized)
             await youtubeAdapter.setPlaybackRate(sanitized)
+            await directHTTPAdapter.setPlaybackRate(sanitized)
             await vgmAdapter.setPlaybackRate(sanitized)
             syncNowPlaying()
         }
@@ -516,6 +541,7 @@ final class PlaybackEngine {
         Task {
             await nativeYouTubeAdapter.setMuted(isMuted)
             await youtubeAdapter.setMuted(isMuted)
+            await directHTTPAdapter.setMuted(isMuted)
             await vgmAdapter.setMuted(isMuted)
             await applyEffectiveVolumes()
         }
@@ -526,6 +552,7 @@ final class PlaybackEngine {
         Task {
             await nativeYouTubeAdapter.setMuted(isMuted)
             await youtubeAdapter.setMuted(isMuted)
+            await directHTTPAdapter.setMuted(isMuted)
             await vgmAdapter.setMuted(isMuted)
             await applyEffectiveVolumes()
         }
@@ -534,6 +561,7 @@ final class PlaybackEngine {
     func updateCompressorSettings(_ next: DynamicCompressorSettings) {
         compressorSettings = next
         nativeYouTubeAdapter.updateCompressorSettings(next)
+        directHTTPAdapter.updateCompressorSettings(next)
         vgmAdapter.updateCompressorSettings(next)
         persistSettings()
         if next.enabled && isPlaying {
@@ -608,6 +636,15 @@ final class PlaybackEngine {
         youtubeAdapter.onQualityChange = { [weak self] estimate in
             guard let self, self.activeAdapterKind == .youtubeWebBridge else { return }
             self.audioQuality = estimate
+        }
+
+        directHTTPAdapter.onStateChange = { [weak self] nextState in
+            guard let self, self.activeAdapterKind == .directHTTPStream else { return }
+            self.handleAdapterStateChange(nextState, from: .directHTTPStream)
+        }
+        directHTTPAdapter.onProgress = { [weak self] progress in
+            guard let self, self.activeAdapterKind == .directHTTPStream else { return }
+            self.handleAdapterProgress(progress)
         }
 
         vgmAdapter.onStateChange = { [weak self] nextState in
@@ -744,6 +781,7 @@ final class PlaybackEngine {
 
         await nativeYouTubeAdapter.setVolume(dspVolume)
         await youtubeAdapter.setVolume(webViewVolume)
+        await directHTTPAdapter.setVolume(dspVolume)
         await vgmAdapter.setVolume(dspVolume)
     }
 
@@ -761,6 +799,8 @@ final class PlaybackEngine {
                 switch self.activeAdapterKind {
                 case .youtubeNativeAVPlayer:
                     self.liveGainReductionDb = self.nativeYouTubeAdapter.currentGainReductionDb()
+                case .directHTTPStream:
+                    self.liveGainReductionDb = self.directHTTPAdapter.currentGainReductionDb()
                 case .localVgm:
                     self.liveGainReductionDb = self.vgmAdapter.currentGainReductionDb()
                 case .youtubeWebBridge:

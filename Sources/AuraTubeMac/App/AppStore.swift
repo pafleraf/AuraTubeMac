@@ -9,6 +9,7 @@ enum SidebarDestination: Hashable, Sendable {
     case nowPlaying
     case channels
     case history
+    case zophar
     case playlist(String)
 }
 
@@ -28,6 +29,7 @@ final class AppStore {
     let persistence: LocalPersistenceStore
     let metadataService: YouTubeMetadataService
     let channelFeedService: YouTubeChannelFeedService
+    let zopharService: ZopharMusicService
     let networkMonitor: NetworkMonitor
     let playback: PlaybackEngine
 
@@ -49,6 +51,7 @@ final class AppStore {
     var isParsingVGM: Bool = false
     var isSubscribingChannel: Bool = false
     var isRefreshingFeed: Bool = false
+    var isImportingZopharArchive: Bool = false
     var toast: AppToastMessage?
     var activeArtworkPalette: ArtworkPalette = .fallback
 
@@ -72,12 +75,14 @@ final class AppStore {
         persistence: LocalPersistenceStore = LocalPersistenceStore(),
         metadataService: YouTubeMetadataService = YouTubeMetadataService(),
         channelFeedService: YouTubeChannelFeedService = YouTubeChannelFeedService(),
+        zopharService: ZopharMusicService = ZopharMusicService(),
         networkMonitor: NetworkMonitor = NetworkMonitor(),
         playback: PlaybackEngine = PlaybackEngine()
     ) {
         self.persistence = persistence
         self.metadataService = metadataService
         self.channelFeedService = channelFeedService
+        self.zopharService = zopharService
         self.networkMonitor = networkMonitor
         self.playback = playback
 
@@ -731,6 +736,60 @@ final class AppStore {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString("brew install yt-dlp", forType: .string)
         notify("Comando `brew install yt-dlp` copiado al portapapeles")
+    }
+
+    // MARK: - Zophar's Domain Music Actions
+
+    func playZopharAlbum(_ game: ZopharGamePage, startIndex: Int = 0) {
+        let tracks = game.makeAllDirectTracks()
+        guard !tracks.isEmpty else {
+            notify("Este juego no tiene pistas reproducibles disponibles", isError: true)
+            return
+        }
+        let safeIndex = max(0, min(startIndex, tracks.count - 1))
+        state.queue = tracks
+        state.currentIndex = safeIndex
+        scheduleSave()
+        playback.startTrack(tracks[safeIndex], autoPlay: true, resumePosition: 0)
+        notify("Reproduciendo: \(tracks[safeIndex].title)")
+    }
+
+    func saveZopharAlbumAsPlaylist(_ game: ZopharGamePage) {
+        let tracks = game.makeAllDirectTracks()
+        guard !tracks.isEmpty else {
+            notify("Este juego no tiene pistas para guardar", isError: true)
+            return
+        }
+        let res = LibraryDomain.createPlaylistEntry(
+            in: state.playlists,
+            name: "\(game.title) (\(game.consoleName))",
+            description: "Zophar's Domain · \(tracks.count) pistas",
+            tracks: tracks
+        )
+        state.playlists = res.playlists
+        scheduleSave()
+        notify("Álbum guardado como lista \"\(res.created.name)\"")
+    }
+
+    func importOriginalZopharVGM(_ game: ZopharGamePage) async {
+        guard !isImportingZopharArchive else { return }
+        isImportingZopharArchive = true
+        defer { isImportingZopharArchive = false }
+
+        do {
+            let tracks = try await ZopharArchiveImporter.importOriginalVGMTracks(
+                from: game,
+                cacheDirectoryURL: persistence.vgmCacheDirectoryURL
+            )
+            guard let first = tracks.first else { return }
+            state.queue = tracks
+            state.currentIndex = 0
+            scheduleSave()
+            playback.startTrack(first, autoPlay: true, resumePosition: 0)
+            notify("Importadas \(tracks.count) pistas VGM/VGZ originales de \(game.title)")
+        } catch {
+            notify(error.localizedDescription, isError: true)
+        }
     }
 
     private func attachPlaybackCallbacks() {

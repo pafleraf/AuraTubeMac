@@ -9,15 +9,7 @@ struct TrackArtworkView: View {
 
     var body: some View {
         Group {
-            if track.isLocalVgmTrack {
-                VGMChipArtwork(
-                    gameTitle: track.vgmMetadata?.gameTitle ?? track.title,
-                    systemName: track.vgmMetadata?.systemName ?? "Retro Hardware",
-                    chipLabel: track.vgmMetadata?.chips.first ?? "VGM CHIP",
-                    compact: size < 80,
-                    canvasSize: size
-                )
-            } else if let url = URL(string: track.thumbnailUrl), url.scheme == "https" || url.scheme == "http" {
+            if let url = URL(string: track.thumbnailUrl), url.scheme == "https" || url.scheme == "http" {
                 AsyncImage(url: url) { phase in
                     switch phase {
                     case .success(let image):
@@ -25,21 +17,21 @@ struct TrackArtworkView: View {
                             .resizable()
                             .scaledToFill()
                     case .failure:
-                        fallbackPlaceholder
+                        fallbackOrVgmArtwork
                     case .empty:
                         ZStack {
-                            fallbackPlaceholder
+                            fallbackOrVgmArtwork
                             if size >= 120 {
                                 ProgressView()
                                     .controlSize(.small)
                             }
                         }
                     @unknown default:
-                        fallbackPlaceholder
+                        fallbackOrVgmArtwork
                     }
                 }
             } else {
-                fallbackPlaceholder
+                fallbackOrVgmArtwork
             }
         }
         .frame(width: size, height: size)
@@ -48,6 +40,21 @@ struct TrackArtworkView: View {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
         )
+    }
+
+    @ViewBuilder
+    private var fallbackOrVgmArtwork: some View {
+        if track.isLocalVgmTrack || track.vgmMetadata != nil {
+            VGMChipArtwork(
+                gameTitle: track.vgmMetadata?.gameTitle ?? track.title,
+                systemName: track.vgmMetadata?.systemName ?? "Retro Hardware",
+                chipLabel: track.vgmMetadata?.chips.first ?? "VGM",
+                compact: size < 80,
+                canvasSize: size
+            )
+        } else {
+            fallbackPlaceholder
+        }
     }
 
     private var fallbackPlaceholder: some View {
