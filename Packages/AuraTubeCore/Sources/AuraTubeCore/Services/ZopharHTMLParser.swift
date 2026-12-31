@@ -228,21 +228,28 @@ public enum ZopharHTMLParser {
     // MARK: - Internal Parsing Helpers
 
     private static func parseTotalPages(html: String, currentPage: Int) -> Int {
-        guard let pagBlock = firstMatch(in: html, pattern: #"<div\s+class="pagination"[^>]*>(.*?)</div>"#) else {
-            return max(1, currentPage)
-        }
-        let pattern = #"[?&]page=(\d+)"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else {
-            return max(1, currentPage)
-        }
-        let ns = pagBlock as NSString
-        let matches = regex.matches(in: pagBlock, range: NSRange(location: 0, length: ns.length))
         var maxPage = max(1, currentPage)
-        for m in matches where m.numberOfRanges >= 2 {
-            if let num = Int(ns.substring(with: m.range(at: 1))), num > maxPage {
-                maxPage = num
+
+        // 1. Explicit "Page X of Y" counter present on Zophar pagination headers
+        if let counterMatch = firstMatch(
+            in: html,
+            pattern: #"Page\s+\d+\s+of\s+(\d+)"#
+        ), let total = Int(counterMatch), total > maxPage {
+            maxPage = total
+        }
+
+        // 2. Fallback / cross-check against pagination ?page=N links
+        if let pagBlock = firstMatch(in: html, pattern: #"<div\s+class="pagination"[^>]*>(.*?)</div>"#),
+           let regex = try? NSRegularExpression(pattern: #"[?&]page=(\d+)"#) {
+            let ns = pagBlock as NSString
+            let matches = regex.matches(in: pagBlock, range: NSRange(location: 0, length: ns.length))
+            for m in matches where m.numberOfRanges >= 2 {
+                if let num = Int(ns.substring(with: m.range(at: 1))), num > maxPage {
+                    maxPage = num
+                }
             }
         }
+
         return maxPage
     }
 

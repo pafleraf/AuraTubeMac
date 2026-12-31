@@ -1,39 +1,51 @@
 import SwiftUI
 import AuraTubeCore
 
-/// Native macOS HIG directory-tree browser for Zophar's Domain Music (`https://www.zophar.net/music`).
-/// Supports Systems -> Paginated Games -> Game Soundtrack Album with real `thumbs_large` cover art,
-/// instant Core Audio DSP streaming playback, on-demand original VGM/VGZ `.zip` import, and global Zophar search.
-struct ZopharBrowserView: View {
-    let store: AppStore
-    let searchQuery: String
-
-    private enum Route: Equatable {
+/// Persistent observable state for ZopharBrowserView so navigating to "En reproducción" and back
+/// preserves the user's current system, loaded pages, and open game album.
+@MainActor
+@Observable
+final class ZopharBrowserState {
+    enum Route: Equatable {
         case systems
         case systemDirectory(ZopharSystem)
         case searchResults(String)
         case gameDetail(summary: ZopharGameSummary, parentSystem: ZopharSystem?, parentSearch: String?)
     }
 
-    @State private var route: Route = .systems
-    @State private var vgmOnlyFilter: Bool = true
-    @State private var systems: [ZopharSystem] = []
-    @State private var directoryPage: ZopharDirectoryPage = ZopharDirectoryPage(games: [], currentPage: 1, totalPages: 1)
-    @State private var loadedGame: ZopharGamePage?
-    @State private var isLoading: Bool = false
-    @State private var errorMessage: String?
+    var route: Route = .systems
+    var vgmOnlyFilter: Bool = true
+    var systems: [ZopharSystem] = []
+    var loadedGames: [ZopharGameSummary] = []
+    var loadedPageCount: Int = 0
+    var currentPage: Int = 1
+    var totalPages: Int = 1
+    var loadedGame: ZopharGamePage?
+    var isLoading: Bool = false
+    var isLoadingMorePages: Bool = false
+    var errorMessage: String?
+    var remoteSearchInput: String = ""
+}
+
+/// Native macOS HIG directory-tree browser for Zophar's Domain Music (`https://www.zophar.net/music`).
+/// Supports Systems -> Multi-page Games (incremental + load-all + page navigation) -> Game Soundtrack Album
+/// with real `thumbs_large` cover art, Core Audio DSP streaming playback, and original VGM/VGZ `.zip` import.
+struct ZopharBrowserView: View {
+    let store: AppStore
+    let searchQuery: String
 
     @State private var selectedGameId: String?
     @State private var selectedTrackId: String?
     @State private var hoveredTrackId: String?
-    @State private var remoteSearchInput: String = ""
+
+    private var nav: ZopharBrowserState { store.zopharBrowser }
 
     private var trimmedSearch: String {
         searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private var displayedSystems: [ZopharSystem] {
-        var list = vgmOnlyFilter ? systems.filter(\.isVgmNative) : systems
+        var list = nav.vgmOnlyFilter ? nav.systems.filter(\.isVgmNative) : nav.systems
         if !trimmedSearch.isEmpty {
             let needle = trimmedSearch.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
             list = list.filter {
@@ -44,9 +56,9 @@ struct ZopharBrowserView: View {
     }
 
     private var displayedDirectoryGames: [ZopharGameSummary] {
-        let base = directoryPage.games
+        let base = nav.loadedGames
         guard !trimmedSearch.isEmpty else { return base }
-        if case .searchResults(let activeQuery) = route,
+        if case .searchResults(let activeQuery) = nav.route,
            activeQuery.caseInsensitiveCompare(trimmedSearch) == .orderedSame {
             return base
         }
@@ -58,7 +70,7 @@ struct ZopharBrowserView: View {
     }
 
     private var displayedGameTracks: [ZopharTrackEntry] {
-        guard let game = loadedGame else { return [] }
+        guard let game = nav.loadedGame else { return [] }
         guard !trimmedSearch.isEmpty else { return game.tracks }
         let needle = trimmedSearch.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
         return game.tracks.filter {
@@ -66,12 +78,16 @@ struct ZopharBrowserView: View {
         }
     }
 
+    private var hasUnloadedPages: Bool {
+        nav.loadedPageCount < nav.totalPages
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             breadcrumbAndControlsBar
             Divider()
 
-            if isLoading && isCurrentContentEmpty {
+            if nav.isLoading && isCurrentContentEmpty {
                 VStack(spacing: 10) {
                     ProgressView()
                     Text("Cargando catálogo de Zophar's Domain…")
@@ -79,7 +95,7 @@ struct ZopharBrowserView: View {
                         .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if let errorMessage, isCurrentContentEmpty {
+            } else if let errorMessage = nav.errorMessage, isCurrentContentEmpty {
                 ContentUnavailableView {
                     Label("Error al conectar con Zophar", systemImage: "wifi.exclamationmark")
                 } description: {
@@ -96,26 +112,28 @@ struct ZopharBrowserView: View {
             }
         }
         .task {
-            if systems.isEmpty {
+            if nav.systems.isEmpty {
                 await loadSystems(forceRefresh: false)
             }
         }
     }
 
     private var isCurrentContentEmpty: Bool {
-        switch route {
-        case .systems: return systems.isEmpty
-        case .systemDirectory, .searchResults: return directoryPage.games.isEmpty
-        case .gameDetail: return loadedGame == nil
+        switch nav.route {
+        case .systems: return nav.systems.isEmpty
+        case .systemDirectory, .searchResults: return nav.loadedGames.isEmpty
+        case .gameDetail: return nav.loadedGame == nil
         }
     }
 
     // MARK: - Breadcrumb & Filter Bar
 
     private var breadcrumbAndControlsBar: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                if route != .systems {
+        @Bindable var bindableNav = nav
+
+        return VStack(spacing: 10) {
+            HStack(alignment: .center, spacing: 10) {
+                if nav.route != .systems {
                     Button {
                         navigateBack()
                     } label: {
@@ -129,14 +147,15 @@ struct ZopharBrowserView: View {
                 // Interactive directory breadcrumb path
                 HStack(spacing: 5) {
                     Button("Zophar Music") {
-                        route = .systems
-                        loadedGame = nil
+                        nav.route = .systems
+                        nav.loadedGame = nil
                     }
                     .buttonStyle(.plain)
-                    .font(.subheadline.weight(route == .systems ? .semibold : .regular))
-                    .foregroundStyle(route == .systems ? .primary : .secondary)
+                    .font(.subheadline.weight(nav.route == .systems ? .semibold : .regular))
+                    .foregroundStyle(nav.route == .systems ? .primary : .secondary)
+                    .lineLimit(1)
 
-                    switch route {
+                    switch nav.route {
                     case .systems:
                         EmptyView()
 
@@ -156,43 +175,47 @@ struct ZopharBrowserView: View {
                         if let parentSystem {
                             Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
                             Button(parentSystem.name) {
-                                route = .systemDirectory(parentSystem)
-                                loadedGame = nil
+                                nav.route = .systemDirectory(parentSystem)
+                                nav.loadedGame = nil
                             }
                             .buttonStyle(.plain)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                            .lineLimit(1)
                         } else if let parentSearch {
                             Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
                             Button("Búsqueda: \"\(parentSearch)\"") {
-                                route = .searchResults(parentSearch)
-                                loadedGame = nil
+                                nav.route = .searchResults(parentSearch)
+                                nav.loadedGame = nil
                             }
                             .buttonStyle(.plain)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                            .lineLimit(1)
                         }
                         Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
-                        Text(loadedGame?.title ?? summary.title)
+                        Text(nav.loadedGame?.title ?? summary.title)
                             .font(.subheadline.weight(.semibold))
                             .lineLimit(1)
                     }
                 }
+                .layoutPriority(1)
 
-                Spacer()
+                Spacer(minLength: 8)
 
-                if isLoading {
+                if nav.isLoading || nav.isLoadingMorePages {
                     ProgressView().controlSize(.small)
                 }
 
-                if route == .systems {
-                    Picker("Filtro de sistemas", selection: $vgmOnlyFilter) {
-                        Text("Solo VGM / VGZ").tag(true)
-                        Text("Todos los sistemas").tag(false)
+                if nav.route == .systems {
+                    Picker("Filtro de sistemas", selection: $bindableNav.vgmOnlyFilter) {
+                        Text("Solo VGM/VGZ").tag(true)
+                        Text("Todos").tag(false)
                     }
+                    .labelsHidden()
                     .pickerStyle(.segmented)
-                    .frame(width: 260)
                     .controlSize(.small)
+                    .fixedSize()
                 }
 
                 Button {
@@ -202,35 +225,35 @@ struct ZopharBrowserView: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
-                .disabled(isLoading)
+                .disabled(nav.isLoading || nav.isLoadingMorePages)
                 .help("Recargar directorio desde zophar.net")
             }
 
-            // Global Zophar search bar (or 1-click button from toolbar search)
+            // Global Zophar search bar
             HStack(spacing: 8) {
-                TextField("Buscar cualquier juego en zophar.net/music (ej. Sonic, Streets of Rage, OutRun)…", text: $remoteSearchInput)
+                TextField("Buscar cualquier juego en zophar.net/music (ej. Sonic, Streets of Rage, OutRun)…", text: $bindableNav.remoteSearchInput)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit {
-                        let q = remoteSearchInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let q = nav.remoteSearchInput.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !q.isEmpty else { return }
-                        Task { await runGlobalSearch(query: q, page: 1) }
+                        Task { await runGlobalSearch(query: q) }
                     }
 
                 Button {
-                    let q = remoteSearchInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let q = nav.remoteSearchInput.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !q.isEmpty else { return }
-                    Task { await runGlobalSearch(query: q, page: 1) }
+                    Task { await runGlobalSearch(query: q) }
                 } label: {
                     Label("Buscar en Zophar", systemImage: "magnifyingglass")
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.regular)
-                .disabled(isLoading || remoteSearchInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(nav.isLoading || nav.remoteSearchInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
-                if !trimmedSearch.isEmpty && trimmedSearch != remoteSearchInput {
+                if !trimmedSearch.isEmpty && trimmedSearch != nav.remoteSearchInput {
                     Button("Buscar \"\(trimmedSearch)\" en Zophar") {
-                        remoteSearchInput = trimmedSearch
-                        Task { await runGlobalSearch(query: trimmedSearch, page: 1) }
+                        nav.remoteSearchInput = trimmedSearch
+                        Task { await runGlobalSearch(query: trimmedSearch) }
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
@@ -245,7 +268,7 @@ struct ZopharBrowserView: View {
 
     @ViewBuilder
     private var routeContent: some View {
-        switch route {
+        switch nav.route {
         case .systems:
             systemsDirectoryView
         case .systemDirectory(let system):
@@ -253,7 +276,7 @@ struct ZopharBrowserView: View {
         case .searchResults(let query):
             gamesListView(parentSystem: nil, parentSearch: query)
         case .gameDetail(let summary, _, _):
-            if let game = loadedGame {
+            if let game = nav.loadedGame {
                 gameDetailView(game)
             } else {
                 VStack(spacing: 10) {
@@ -278,7 +301,7 @@ struct ZopharBrowserView: View {
                     Section(groupName) {
                         ForEach(items) { system in
                             Button {
-                                Task { await openSystem(system, page: 1) }
+                                Task { await openSystem(system) }
                             } label: {
                                 HStack(spacing: 12) {
                                     Image(systemName: iconName(for: system))
@@ -322,18 +345,65 @@ struct ZopharBrowserView: View {
         .listStyle(.inset(alternatesRowBackgrounds: true))
     }
 
-    // MARK: - Level 2: Paginated Games List
+    // MARK: - Level 2: Multi-Page Games List (Incremental + Load All + Direct Page Selector)
 
     private func gamesListView(parentSystem: ZopharSystem?, parentSearch: String?) -> some View {
         VStack(spacing: 0) {
+            // Always-visible summary & multi-page loader bar right at the top of the directory
+            HStack(spacing: 10) {
+                Text(
+                    nav.totalPages > 1
+                        ? "\(nav.loadedGames.count) juegos cargados · Páginas \(nav.loadedPageCount) de \(nav.totalPages)"
+                        : "\(nav.loadedGames.count) juegos"
+                )
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+
+                Spacer()
+
+                if hasUnloadedPages {
+                    Button {
+                        Task { await loadNextPageAppending() }
+                    } label: {
+                        HStack(spacing: 5) {
+                            if nav.isLoadingMorePages {
+                                ProgressView().controlSize(.mini)
+                            } else {
+                                Image(systemName: "plus.circle")
+                            }
+                            Text("Cargar pág. \(nav.loadedPageCount + 1)")
+                        }
+                        .font(.caption.weight(.medium))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(nav.isLoading || nav.isLoadingMorePages)
+
+                    Button {
+                        Task { await loadAllRemainingPages() }
+                    } label: {
+                        Label("Cargar todos (\(nav.totalPages) págs.)", systemImage: "square.stack.3d.down.right")
+                            .font(.caption.weight(.medium))
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .disabled(nav.isLoading || nav.isLoadingMorePages)
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 8)
+            .background(Color.primary.opacity(0.025))
+
+            Divider()
+
             if displayedDirectoryGames.isEmpty {
                 ContentUnavailableView(
-                    "Sin juegos en esta página",
+                    "Sin juegos encontrados",
                     systemImage: "folder",
                     description: Text(
                         trimmedSearch.isEmpty
                             ? "No se encontraron juegos en este directorio de Zophar."
-                            : "Sin coincidencias locales para \"\(trimmedSearch)\". Prueba el botón \"Buscar en Zophar\" arriba."
+                            : "Sin coincidencias en las páginas cargadas para \"\(trimmedSearch)\". Pulsa \"Cargar todos\" o \"Buscar en Zophar\" arriba."
                     )
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -342,6 +412,43 @@ struct ZopharBrowserView: View {
                     ForEach(displayedDirectoryGames) { game in
                         gameSummaryRow(game, parentSystem: parentSystem, parentSearch: parentSearch)
                             .tag(game.id)
+                            .onAppear {
+                                // Automatically load the next page smoothly when nearing the bottom of the list!
+                                if trimmedSearch.isEmpty,
+                                   hasUnloadedPages,
+                                   !nav.isLoadingMorePages,
+                                   !nav.isLoading,
+                                   game.id == displayedDirectoryGames.last?.id {
+                                    Task { await loadNextPageAppending() }
+                                }
+                            }
+                    }
+
+                    if hasUnloadedPages {
+                        HStack {
+                            Spacer()
+                            if nav.isLoadingMorePages {
+                                HStack(spacing: 8) {
+                                    ProgressView().controlSize(.small)
+                                    Text("Cargando más juegos de Zophar…")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            } else {
+                                Button {
+                                    Task { await loadNextPageAppending() }
+                                } label: {
+                                    Label(
+                                        "Cargar página \(nav.loadedPageCount + 1) de \(nav.totalPages)",
+                                        systemImage: "arrow.down.circle"
+                                    )
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                            }
+                            Spacer()
+                        }
+                        .padding(.vertical, 10)
                     }
                 }
                 .listStyle(.inset(alternatesRowBackgrounds: true))
@@ -353,39 +460,6 @@ struct ZopharBrowserView: View {
                     }
                     return .ignored
                 }
-            }
-
-            if directoryPage.totalPages > 1 {
-                Divider()
-                HStack(spacing: 12) {
-                    Button {
-                        Task { await loadPage(directoryPage.currentPage - 1) }
-                    } label: {
-                        Label("Anterior", systemImage: "chevron.left")
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .disabled(isLoading || directoryPage.currentPage <= 1)
-
-                    Spacer()
-
-                    Text("Página \(directoryPage.currentPage) de \(directoryPage.totalPages)")
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-
-                    Spacer()
-
-                    Button {
-                        Task { await loadPage(directoryPage.currentPage + 1) }
-                    } label: {
-                        Label("Siguiente", systemImage: "chevron.right")
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .disabled(isLoading || !directoryPage.hasNextPage)
-                }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 10)
             }
         }
     }
@@ -461,7 +535,6 @@ struct ZopharBrowserView: View {
         let totalDuration = game.tracks.reduce(0) { $0 + max(0, $1.durationSeconds) }
 
         return VStack(spacing: 0) {
-            // Editorial Album Header with real Zophar Cover Artwork
             HStack(alignment: .center, spacing: 18) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -661,7 +734,6 @@ struct ZopharBrowserView: View {
         }
         .onTapGesture {
             selectedTrackId = entry.id
-            // Play album starting at this track so Next/Prev advance through the full game soundtrack!
             if let realIdx = game.tracks.firstIndex(where: { $0.id == entry.id }) {
                 store.playZopharAlbum(game, startIndex: realIdx)
             } else {
@@ -691,66 +763,169 @@ struct ZopharBrowserView: View {
         }
     }
 
-    // MARK: - Navigation & Async Loading
+    // MARK: - Navigation & Multi-Page Async Loading
 
     private func navigateBack() {
-        errorMessage = nil
-        switch route {
+        nav.errorMessage = nil
+        switch nav.route {
         case .systems:
             break
         case .systemDirectory, .searchResults:
-            route = .systems
+            nav.route = .systems
         case .gameDetail(_, let parentSystem, let parentSearch):
-            loadedGame = nil
+            nav.loadedGame = nil
             if let parentSystem {
-                route = .systemDirectory(parentSystem)
+                nav.route = .systemDirectory(parentSystem)
             } else if let parentSearch {
-                route = .searchResults(parentSearch)
+                nav.route = .searchResults(parentSearch)
             } else {
-                route = .systems
+                nav.route = .systems
             }
         }
     }
 
     private func loadSystems(forceRefresh: Bool) async {
-        isLoading = true
-        errorMessage = nil
-        defer { isLoading = false }
+        nav.isLoading = true
+        nav.errorMessage = nil
+        defer { nav.isLoading = false }
         do {
-            systems = try await store.zopharService.fetchSystems(forceRefresh: forceRefresh)
+            nav.systems = try await store.zopharService.fetchSystems(forceRefresh: forceRefresh)
         } catch {
-            errorMessage = error.localizedDescription
+            nav.errorMessage = error.localizedDescription
         }
     }
 
-    private func openSystem(_ system: ZopharSystem, page: Int) async {
-        route = .systemDirectory(system)
-        loadedGame = nil
-        isLoading = true
-        errorMessage = nil
-        defer { isLoading = false }
+    private func openSystem(_ system: ZopharSystem, forceRefresh: Bool = false) async {
+        nav.route = .systemDirectory(system)
+        nav.loadedGame = nil
+        nav.loadedGames = []
+        nav.loadedPageCount = 0
+        nav.currentPage = 1
+        nav.totalPages = 1
+        nav.isLoading = true
+        nav.errorMessage = nil
+        defer { nav.isLoading = false }
+
         do {
-            directoryPage = try await store.zopharService.fetchSystemDirectory(
+            let page = try await store.zopharService.fetchSystemDirectory(
                 systemSlug: system.slug,
-                page: page
+                page: 1,
+                forceRefresh: forceRefresh
             )
+            nav.loadedGames = page.games
+            nav.loadedPageCount = 1
+            nav.currentPage = 1
+            nav.totalPages = page.totalPages
         } catch {
-            directoryPage = ZopharDirectoryPage(games: [], currentPage: page, totalPages: 1)
-            errorMessage = error.localizedDescription
+            nav.errorMessage = error.localizedDescription
         }
     }
 
-    private func runGlobalSearch(query: String, page: Int) async {
-        route = .searchResults(query)
-        loadedGame = nil
-        isLoading = true
-        errorMessage = nil
-        defer { isLoading = false }
+    private func runGlobalSearch(query: String) async {
+        nav.route = .searchResults(query)
+        nav.loadedGame = nil
+        nav.loadedGames = []
+        nav.loadedPageCount = 0
+        nav.currentPage = 1
+        nav.totalPages = 1
+        nav.isLoading = true
+        nav.errorMessage = nil
+        defer { nav.isLoading = false }
+
         do {
-            directoryPage = try await store.zopharService.searchGames(query: query, page: page)
+            let page = try await store.zopharService.searchGames(query: query, page: 1)
+            nav.loadedGames = page.games
+            nav.loadedPageCount = 1
+            nav.currentPage = 1
+            nav.totalPages = page.totalPages
         } catch {
-            directoryPage = ZopharDirectoryPage(games: [], currentPage: page, totalPages: 1)
-            errorMessage = error.localizedDescription
+            nav.errorMessage = error.localizedDescription
+        }
+    }
+
+    private func loadNextPageAppending() async {
+        guard hasUnloadedPages, !nav.isLoadingMorePages else { return }
+        let nextPage = nav.loadedPageCount + 1
+        let activeRoute = nav.route
+
+        nav.isLoadingMorePages = true
+        defer { nav.isLoadingMorePages = false }
+
+        do {
+            let page: ZopharDirectoryPage
+            switch activeRoute {
+            case .systemDirectory(let system):
+                page = try await store.zopharService.fetchSystemDirectory(
+                    systemSlug: system.slug,
+                    page: nextPage
+                )
+            case .searchResults(let query):
+                page = try await store.zopharService.searchGames(query: query, page: nextPage)
+            case .systems, .gameDetail:
+                return
+            }
+
+            guard nav.route == activeRoute else { return }
+            appendUniqueGames(page.games)
+            nav.loadedPageCount = nextPage
+            nav.currentPage = nextPage
+            nav.totalPages = max(nav.totalPages, page.totalPages)
+        } catch {
+            store.notify("No se pudo cargar la página \(nextPage): \(error.localizedDescription)", isError: true)
+        }
+    }
+
+    private func loadAllRemainingPages() async {
+        guard hasUnloadedPages, !nav.isLoadingMorePages else { return }
+        let activeRoute = nav.route
+        let startPage = nav.loadedPageCount + 1
+        let endPage = nav.totalPages
+        guard startPage <= endPage else { return }
+
+        nav.isLoadingMorePages = true
+        defer { nav.isLoadingMorePages = false }
+
+        let service = store.zopharService
+        let fetchedPages: [(Int, ZopharDirectoryPage)] = await withTaskGroup(of: (Int, ZopharDirectoryPage?).self) { group in
+            for p in startPage...endPage {
+                group.addTask {
+                    let result: ZopharDirectoryPage?
+                    switch activeRoute {
+                    case .systemDirectory(let system):
+                        result = try? await service.fetchSystemDirectory(systemSlug: system.slug, page: p)
+                    case .searchResults(let query):
+                        result = try? await service.searchGames(query: query, page: p)
+                    case .systems, .gameDetail:
+                        result = nil
+                    }
+                    return (p, result)
+                }
+            }
+
+            var collected: [(Int, ZopharDirectoryPage)] = []
+            for await (p, page) in group {
+                if let page {
+                    collected.append((p, page))
+                }
+            }
+            return collected.sorted { $0.0 < $1.0 }
+        }
+
+        guard nav.route == activeRoute else { return }
+        for (p, page) in fetchedPages {
+            appendUniqueGames(page.games)
+            nav.loadedPageCount = max(nav.loadedPageCount, p)
+            nav.currentPage = max(nav.currentPage, p)
+            nav.totalPages = max(nav.totalPages, page.totalPages)
+        }
+        store.notify("Cargados todos los juegos (\(nav.loadedGames.count) en total)")
+    }
+
+    private func appendUniqueGames(_ incoming: [ZopharGameSummary]) {
+        var existingIDs = Set(nav.loadedGames.map(\.id))
+        for game in incoming where !existingIDs.contains(game.id) {
+            existingIDs.insert(game.id)
+            nav.loadedGames.append(game)
         }
     }
 
@@ -759,57 +934,34 @@ struct ZopharBrowserView: View {
         parentSystem: ZopharSystem?,
         parentSearch: String?
     ) async {
-        route = .gameDetail(summary: summary, parentSystem: parentSystem, parentSearch: parentSearch)
-        loadedGame = nil
-        isLoading = true
-        errorMessage = nil
-        defer { isLoading = false }
+        nav.route = .gameDetail(summary: summary, parentSystem: parentSystem, parentSearch: parentSearch)
+        nav.loadedGame = nil
+        nav.isLoading = true
+        nav.errorMessage = nil
+        defer { nav.isLoading = false }
         do {
-            loadedGame = try await store.zopharService.fetchGamePage(summary: summary)
+            nav.loadedGame = try await store.zopharService.fetchGamePage(summary: summary)
         } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    private func loadPage(_ nextPage: Int) async {
-        let clamped = max(1, min(directoryPage.totalPages, nextPage))
-        switch route {
-        case .systemDirectory(let system):
-            await openSystem(system, page: clamped)
-        case .searchResults(let q):
-            await runGlobalSearch(query: q, page: clamped)
-        case .systems, .gameDetail:
-            break
+            nav.errorMessage = error.localizedDescription
         }
     }
 
     private func reloadCurrentRoute(forceRefresh: Bool) async {
-        switch route {
+        switch nav.route {
         case .systems:
             await loadSystems(forceRefresh: forceRefresh)
         case .systemDirectory(let system):
-            isLoading = true
-            errorMessage = nil
-            defer { isLoading = false }
-            do {
-                directoryPage = try await store.zopharService.fetchSystemDirectory(
-                    systemSlug: system.slug,
-                    page: directoryPage.currentPage,
-                    forceRefresh: forceRefresh
-                )
-            } catch {
-                errorMessage = error.localizedDescription
-            }
+            await openSystem(system, forceRefresh: forceRefresh)
         case .searchResults(let q):
-            await runGlobalSearch(query: q, page: directoryPage.currentPage)
+            await runGlobalSearch(query: q)
         case .gameDetail(let summary, _, _):
-            isLoading = true
-            errorMessage = nil
-            defer { isLoading = false }
+            nav.isLoading = true
+            nav.errorMessage = nil
+            defer { nav.isLoading = false }
             do {
-                loadedGame = try await store.zopharService.fetchGamePage(summary: summary, forceRefresh: forceRefresh)
+                nav.loadedGame = try await store.zopharService.fetchGamePage(summary: summary, forceRefresh: forceRefresh)
             } catch {
-                errorMessage = error.localizedDescription
+                nav.errorMessage = error.localizedDescription
             }
         }
     }

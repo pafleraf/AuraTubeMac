@@ -47,19 +47,23 @@ struct ContentView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            NavigationSplitView(columnVisibility: $columnVisibility) {
-                sidebarView
-                    .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
-            } detail: {
-                detailView
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color(nsColor: .windowBackgroundColor))
-            }
-            .inspector(isPresented: $store.isQueueInspectorPresented) {
-                QueueInspectorView(store: store)
-                    .inspectorColumnWidth(min: 260, ideal: 300, max: 360)
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
+            // Physically separate the persistent bottom NowPlayingBarView from the NavigationSplitView
+            // so the player bar never overlaps lists, pagination controls, sidebar, or queue inspector.
+            VStack(spacing: 0) {
+                NavigationSplitView(columnVisibility: $columnVisibility) {
+                    sidebarView
+                        .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
+                } detail: {
+                    detailView
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color(nsColor: .windowBackgroundColor))
+                }
+                .inspector(isPresented: $store.isQueueInspectorPresented) {
+                    QueueInspectorView(store: store)
+                        .inspectorColumnWidth(min: 260, ideal: 300, max: 360)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
                 NowPlayingBarView(store: store)
             }
             .navigationTitle(navigationTitleText)

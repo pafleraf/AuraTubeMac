@@ -30,6 +30,7 @@ final class AppStore {
     let metadataService: YouTubeMetadataService
     let channelFeedService: YouTubeChannelFeedService
     let zopharService: ZopharMusicService
+    let zopharBrowser: ZopharBrowserState = ZopharBrowserState()
     let networkMonitor: NetworkMonitor
     let playback: PlaybackEngine
 

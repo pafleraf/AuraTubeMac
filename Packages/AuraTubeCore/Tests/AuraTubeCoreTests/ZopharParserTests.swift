@@ -31,6 +31,7 @@ struct ZopharParserTests {
     func parsesDirectoryPage() {
         let html = """
         <div class="pagination">
+          <p class="counter">Page 1 of 12</p>
           <li><a title="2" href="?page=2" class="pagenav">2</a></li>
           <li><a title="5" href="?page=5" class="pagenav">5</a></li>
         </div>
@@ -51,7 +52,7 @@ struct ZopharParserTests {
             currentPage: 1
         )
 
-        #expect(page.totalPages == 5)
+        #expect(page.totalPages == 12)
         #expect(page.hasNextPage == true)
         #expect(page.games.count == 2)
         #expect(page.games[0].slug == "action-52")
