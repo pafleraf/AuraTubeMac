@@ -1,8 +1,8 @@
-# AuraTube para macOS
+# AudioWave para macOS
 
-Aplicación nativa de macOS escrita en **Swift 6** y **SwiftUI**, adaptada desde [AuraTube](https://github.com/pafleraf/auratube-reproductor-de-audio), para escuchar audio de enlaces de YouTube y archivos locales de música retro (`.vgm` / `.vgz`) en segundo plano sin necesidad de servidor Node.js.
+Aplicación nativa de macOS escrita en **Swift 6** y **SwiftUI**, parte de la familia **AudioWave** (con soporte de copias de seguridad 100% compatible con AudioWave Android y [AuraTube Web](https://github.com/pafleraf/auratube-reproductor-de-audio)), para escuchar audio de YouTube, música retro de Zophar's Domain y archivos locales `.vgm`/`.vgz` en segundo plano sin necesidad de servidor Node.js.
 
-**Versión:** `1.1.0` · **Plataforma:** macOS 14.0 (Sonoma) o posterior · **Arquitectura:** Apple Silicon (`arm64`)
+**Versión:** `1.2.0` · **Plataforma:** macOS 14.0 (Sonoma) o posterior · **Arquitectura:** Apple Silicon (`arm64`)
 
 ---
 
@@ -17,7 +17,7 @@ Aplicación nativa de macOS escrita en **Swift 6** y **SwiftUI**, adaptada desde
   - Árbol de directorios navegable (`Sistemas → Juegos → Pistas`) con filtro rápido *Solo VGM / VGZ* vs. *Todos los sistemas*, paginación y búsqueda global en Zophar.
   - Streaming HTTP/2 directo de pistas con el compresor **Core Audio DSP** en tiempo real (`-X.X dB`) e importación bajo demanda del paquete original `*(EMU).zophar.zip` con archivos `.vgm`/`.vgz` en caché local.
   - Importación automática de la **carátula real del juego** (`thumbs_large`) con extracción de paleta cromática para la vista inmersiva *En reproducción* y el Centro de control de macOS.
-- **Reproductor nativo `.vgm` / `.vgz` en Core Audio:** Descompresión GZIP nativa (`zlib`), lectura de tags GD3 UTF-16LE, detección de 18 chips de sonido retro y sintetizador en Swift puro conectado a `AVAudioEngine` → `AVAudioUnitTimePitch` → `AVAudioUnitEffect` (`DynamicsProcessor`). Los archivos importados se guardan en caché local (`~/Library/Application Support/AuraTube/VGM/`) para sobrevivir reinicios.
+- **Reproductor nativo `.vgm` / `.vgz` en Core Audio:** Descompresión GZIP nativa (`zlib`), lectura de tags GD3 UTF-16LE, detección de 18 chips de sonido retro y sintetizador en Swift puro conectado a `AVAudioEngine` → `AVAudioUnitTimePitch` → `AVAudioUnitEffect` (`DynamicsProcessor`). Los archivos importados se guardan en caché local (`~/Library/Application Support/AudioWave/VGM/`, con migración automática desde `AuraTube/`) para sobrevivir reinicios.
 - **Interfaz nativa siguiendo Apple Human Interface Guidelines (HIG):**
   - Estructura **`NavigationSplitView`** borde a borde con barra lateral translúcida (*En reproducción*, *Canales* con badge nativo, *Historial* y *Listas* directamente navegables).
   - **Vista inmersiva *En reproducción*** con aura ambiental multicapa borde a borde, medidor gráfico Core Audio DSP en vivo, etiquetas de chips VGM y **Modo enfoque** (`⌥⌘F`).
@@ -29,11 +29,11 @@ Aplicación nativa de macOS escrita en **Swift 6** y **SwiftUI**, adaptada desde
   - Mini-reproductor en la barra de menús (`MenuBarExtra`).
   - Ventana nativa de **Ajustes** (`⌘,`) con tema Claro/Oscuro/Sistema, normalizador de volumen (*Suave*, *Normalizado*, *Estudio / Noche*) y copia de seguridad JSON v2.
   - Drag & Drop global de archivos `.vgm`/`.vgz` y enlaces de YouTube, además de apertura directa de `.vgm`/`.vgz` desde Finder.
-- **Biblioteca completa y compatible con AuraTube Web:**
+- **Biblioteca completa y compatible con AudioWave Android / AuraTube Web:**
   - Cola de reproducción con búsqueda sin acentos y reordenación por Drag & Drop.
   - Listas personalizadas, historial de escucha (últimas 60 pistas) con punto de reanudación y gráfica de los últimos 7 días con **Swift Charts**.
   - Suscripciones a canales de YouTube con contador de episodios nuevos.
-  - Exportación e importación de copias de seguridad `auratube-backup-*.json` (formato v2, 100% compatible con la versión web).
+  - Exportación e importación de copias de seguridad `audiowave-backup-*.json` (formato v2, 100% compatible con AudioWave Android y AuraTube Web).
 
 ---
 
@@ -65,7 +65,7 @@ Aplicación nativa de macOS escrita en **Swift 6** y **SwiftUI**, adaptada desde
 ```text
 AuraTubeMac/
 ├── project.yml                      # Especificación XcodeGen (macOS 14+, arm64, Swift 6)
-├── AuraTube.xcodeproj               # Proyecto Xcode generado
+├── AudioWave.xcodeproj              # Proyecto Xcode generado
 ├── Packages/
 │   └── AuraTubeCore/                # Módulo Swift puro (sin UI), 100% testeado
 │       ├── Sources/AuraTubeCore/
@@ -100,8 +100,8 @@ swift test --package-path Packages/AuraTubeCore
 ### Compilar versión Release (Apple Silicon)
 
 ```bash
-xcodebuild -project AuraTube.xcodeproj \
-  -scheme AuraTube \
+xcodebuild -project AudioWave.xcodeproj \
+  -scheme AudioWave \
   -configuration Release \
   -destination 'platform=macOS,arch=arm64' \
   -derivedDataPath DerivedData \
@@ -109,11 +109,11 @@ xcodebuild -project AuraTube.xcodeproj \
 ```
 
 El ejecutable final queda en:
-`DerivedData/Build/Products/Release/AuraTube.app`
+`DerivedData/Build/Products/Release/AudioWave.app`
 
 ### Instalar en Aplicaciones
 
 ```bash
-cp -R DerivedData/Build/Products/Release/AuraTube.app /Applications/
-open /Applications/AuraTube.app
+cp -R DerivedData/Build/Products/Release/AudioWave.app /Applications/
+open /Applications/AudioWave.app
 ```

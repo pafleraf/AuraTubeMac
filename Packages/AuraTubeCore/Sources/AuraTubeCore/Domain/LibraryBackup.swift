@@ -36,7 +36,7 @@ public struct AuraTubeLibraryBackup: Codable, Sendable, Equatable {
     public var history: [HistoryItem]
 
     public init(
-        app: String = "AuraTube",
+        app: String = AuraTubeInfo.backupAppId,
         version: Int = AuraTubeInfo.backupSchemaVersion,
         exportedAt: Int64,
         playlists: [Playlist],
@@ -71,9 +71,9 @@ public enum LibraryBackupError: LocalizedError, Sendable, Equatable {
         case .invalidJSON:
             return "El archivo seleccionado no es un JSON válido."
         case .invalidFormat:
-            return "El archivo JSON no tiene un formato de copia de seguridad de AuraTube."
+            return "El archivo JSON no tiene un formato de copia de seguridad de AudioWave / AuraTube."
         case .emptyBackup:
-            return "El archivo JSON no contiene listas de reproducción ni pistas compatibles con AuraTube."
+            return "El archivo JSON no contiene listas de reproducción ni pistas compatibles con AudioWave."
         }
     }
 }
@@ -90,7 +90,7 @@ public enum LibraryBackupService {
         nowMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
     ) -> AuraTubeLibraryBackup {
         AuraTubeLibraryBackup(
-            app: "AuraTube",
+            app: AuraTubeInfo.backupAppId,
             version: AuraTubeInfo.backupSchemaVersion,
             exportedAt: nowMs,
             playlists: snapshot.playlists,
@@ -184,7 +184,7 @@ public enum LibraryBackupService {
         let version = (dict["version"] as? NSNumber)?.intValue ?? AuraTubeInfo.backupSchemaVersion
 
         return AuraTubeLibraryBackup(
-            app: "AuraTube",
+            app: AuraTubeInfo.backupAppId,
             version: version,
             exportedAt: exportedAt,
             playlists: playlists,

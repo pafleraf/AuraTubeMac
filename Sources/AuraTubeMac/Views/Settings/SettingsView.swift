@@ -203,7 +203,7 @@ struct SettingsView: View {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "menubar.rectangle")
                         .foregroundStyle(Color.accentColor)
-                    Text("Al cerrar la ventana principal con ⌘W, AuraTube permanece activa en la barra de menús y el audio continúa sin interrupciones.")
+                    Text("Al cerrar la ventana principal con ⌘W, AudioWave permanece activa en la barra de menús y el audio continúa sin interrupciones.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -211,7 +211,7 @@ struct SettingsView: View {
 
             Section("Acerca de") {
                 HStack {
-                    Text("AuraTube para macOS")
+                    Text("AudioWave para macOS")
                     Spacer()
                     Text("v\(store.coreVersion) · Apple Silicon (arm64)")
                         .font(.caption.monospaced())
@@ -260,7 +260,7 @@ struct SettingsView: View {
                 }
             }
 
-            Section("Restaurar desde copia JSON (compatible con AuraTube web)") {
+            Section("Restaurar desde copia JSON (compatible con AudioWave / AuraTube)") {
                 Picker("Modo de importación", selection: $importMode) {
                     Text("Fusionar datos").tag(BackupImportMode.merge)
                     Text("Reemplazar todo").tag(BackupImportMode.replace)

@@ -185,10 +185,54 @@ struct BackupAndPersistenceTests {
         #expect(loaded.savedPositions["AodSJJ-ZvuI"] == 321)
 
         // Export and re-import backup file via store
-        let backupFile = tempDir.appendingPathComponent("auratube-backup-test.json")
+        let backupFile = tempDir.appendingPathComponent("audiowave-backup-test.json")
         try store.exportBackup(from: loaded, to: backupFile)
         let imported = try store.importBackup(from: backupFile)
         #expect(imported.app == "AuraTube")
         #expect(imported.savedQueue.count == loaded.queue.count)
+    }
+
+    @Test("Migrates legacy AuraTube Application Support folder to AudioWave preserving state and VGM cache")
+    func legacyAuraTubeToAudioWaveMigration() throws {
+        let sandbox = FileManager.default.temporaryDirectory
+            .appendingPathComponent("audiowave-migration-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: sandbox) }
+
+        let legacyDir = sandbox.appendingPathComponent("AuraTube", isDirectory: true)
+        let newDir = sandbox.appendingPathComponent("AudioWave", isDirectory: true)
+        let legacyStore = LocalPersistenceStore(baseDirectoryURL: legacyDir)
+        try legacyStore.ensureDirectoriesExist()
+
+        let legacyVgmFile = legacyStore.vgmCacheDirectoryURL.appendingPathComponent("green_hill.vgz")
+        try Data([0x1F, 0x8B, 0x08]).write(to: legacyVgmFile)
+
+        var legacyState = PersistedAppState.initialDefault()
+        legacyState.playbackRate = 1.25
+        let vgmTrack = Track(
+            videoId: "local-vgm-1",
+            url: legacyVgmFile.absoluteString,
+            title: "Green Hill Zone",
+            author: "Masato Nakamura",
+            durationSeconds: 150,
+            thumbnailUrl: "",
+            audioStreamUrl: legacyVgmFile.absoluteString,
+            addedAt: 2000,
+            isLocalVgm: true
+        )
+        legacyState.queue = [vgmTrack]
+        try legacyStore.saveState(legacyState)
+
+        LocalPersistenceStore.migrateLegacyDirectoryIfNeeded(from: legacyDir, to: newDir)
+
+        let migratedStore = LocalPersistenceStore(baseDirectoryURL: newDir)
+        let migratedState = migratedStore.loadState()
+        #expect(migratedState.playbackRate == 1.25)
+        #expect(migratedState.queue.count == 1)
+
+        let expectedNewVgmFile = migratedStore.vgmCacheDirectoryURL.appendingPathComponent("green_hill.vgz")
+        #expect(FileManager.default.fileExists(atPath: expectedNewVgmFile.path))
+        #expect(migratedState.queue.first?.audioStreamUrl == expectedNewVgmFile.absoluteString)
+        // Legacy folder remains intact as a safety backup
+        #expect(FileManager.default.fileExists(atPath: legacyStore.stateFileURL.path))
     }
 }

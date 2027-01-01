@@ -1,6 +1,6 @@
 import Foundation
 
-/// Full persisted application state stored locally in ~/Library/Application Support/AuraTube/state.json.
+/// Full persisted application state stored locally in ~/Library/Application Support/AudioWave/state.json.
 public struct PersistedAppState: Codable, Sendable, Equatable {
     public var schemaVersion: Int
     public var queue: [Track]
@@ -146,7 +146,8 @@ public struct PersistedAppState: Codable, Sendable, Equatable {
     }
 }
 
-/// Atomic file-based JSON store under ~/Library/Application Support/AuraTube/.
+/// Atomic file-based JSON store under ~/Library/Application Support/AudioWave/.
+/// Automatically migrates legacy ~/Library/Application Support/AuraTube/ data on first launch.
 public final class LocalPersistenceStore: Sendable {
     public let baseDirectoryURL: URL
     public let stateFileURL: URL
@@ -161,11 +162,65 @@ public final class LocalPersistenceStore: Sendable {
                 for: .applicationSupportDirectory,
                 in: .userDomainMask
             ).first ?? URL(fileURLWithPath: NSTemporaryDirectory())
-            root = appSupport.appendingPathComponent("AuraTube", isDirectory: true)
+            root = appSupport.appendingPathComponent("AudioWave", isDirectory: true)
+            let legacyRoot = appSupport.appendingPathComponent("AuraTube", isDirectory: true)
+            Self.migrateLegacyDirectoryIfNeeded(from: legacyRoot, to: root)
         }
         self.baseDirectoryURL = root
         self.stateFileURL = root.appendingPathComponent("state.json", isDirectory: false)
         self.vgmCacheDirectoryURL = root.appendingPathComponent("VGM", isDirectory: true)
+    }
+
+    /// Non-destructively copies legacy `AuraTube` Application Support data into `AudioWave` on first launch,
+    /// rewriting local VGM cache file paths so cached `.vgm`/`.vgz` tracks continue playing seamlessly.
+    public static func migrateLegacyDirectoryIfNeeded(from legacyRoot: URL, to newRoot: URL) {
+        let fm = FileManager.default
+        let newStateURL = newRoot.appendingPathComponent("state.json", isDirectory: false)
+        let legacyStateURL = legacyRoot.appendingPathComponent("state.json", isDirectory: false)
+        guard !fm.fileExists(atPath: newStateURL.path),
+              fm.fileExists(atPath: legacyStateURL.path) else {
+            return
+        }
+
+        do {
+            try fm.createDirectory(at: newRoot, withIntermediateDirectories: true)
+
+            // Copy cached VGM/VGZ files if present
+            let legacyVGM = legacyRoot.appendingPathComponent("VGM", isDirectory: true)
+            let newVGM = newRoot.appendingPathComponent("VGM", isDirectory: true)
+            if fm.fileExists(atPath: legacyVGM.path) {
+                if !fm.fileExists(atPath: newVGM.path) {
+                    try fm.copyItem(at: legacyVGM, to: newVGM)
+                } else if let items = try? fm.contentsOfDirectory(at: legacyVGM, includingPropertiesForKeys: nil) {
+                    for item in items {
+                        let dest = newVGM.appendingPathComponent(item.lastPathComponent)
+                        if !fm.fileExists(atPath: dest.path) {
+                            try? fm.copyItem(at: item, to: dest)
+                        }
+                    }
+                }
+            }
+
+            // Copy state.json while updating any embedded legacy VGM cache URLs to the new directory
+            if let rawText = try? String(contentsOf: legacyStateURL, encoding: .utf8) {
+                let legacyAbs = legacyRoot.absoluteString
+                let newAbs = newRoot.absoluteString
+                let legacyPath = legacyRoot.path
+                let newPath = newRoot.path
+                let migratedText = rawText
+                    .replacingOccurrences(of: legacyAbs, with: newAbs)
+                    .replacingOccurrences(of: legacyPath, with: newPath)
+                if let migratedData = migratedText.data(using: .utf8) {
+                    try migratedData.write(to: newStateURL, options: [.atomic])
+                } else {
+                    try fm.copyItem(at: legacyStateURL, to: newStateURL)
+                }
+            } else {
+                try fm.copyItem(at: legacyStateURL, to: newStateURL)
+            }
+        } catch {
+            // Non-fatal: keep legacy directory untouched and let the app fall back cleanly
+        }
     }
 
     public func ensureDirectoriesExist() throws {

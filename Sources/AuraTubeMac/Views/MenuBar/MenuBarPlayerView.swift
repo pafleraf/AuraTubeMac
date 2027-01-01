@@ -81,7 +81,7 @@ struct MenuBarPlayerView: View {
                     Spacer()
                 }
             } else {
-                Text("Sin pista activa en AuraTube")
+                Text("Sin pista activa en AudioWave")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -93,7 +93,7 @@ struct MenuBarPlayerView: View {
                     Task { _ = await store.pasteAndPlayFromClipboard() }
                 }
 
-                menuActionButton(title: "Abrir ventana de AuraTube", systemImage: "macwindow") {
+                menuActionButton(title: "Abrir ventana de AudioWave", systemImage: "macwindow") {
                     openWindow(id: "main")
                     NSApp.activate(ignoringOtherApps: true)
                 }
@@ -101,7 +101,7 @@ struct MenuBarPlayerView: View {
                 Divider()
                     .padding(.vertical, 2)
 
-                menuActionButton(title: "Salir de AuraTube", systemImage: "power") {
+                menuActionButton(title: "Salir de AudioWave", systemImage: "power") {
                     store.saveImmediately()
                     NSApp.terminate(nil)
                 }

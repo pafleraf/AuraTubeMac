@@ -3,9 +3,10 @@ import Testing
 
 @Suite("AuraTubeCore Smoke Tests")
 struct AuraTubeCoreSmokeTests {
-    @Test("Core metadata matches AuraTube backup v2 schema")
+    @Test("Core metadata matches AudioWave display name and backup v2 schema")
     func coreMetadata() {
-        #expect(AuraTubeInfo.appName == "AuraTube")
+        #expect(AuraTubeInfo.appName == "AudioWave")
+        #expect(AuraTubeInfo.backupAppId == "AuraTube")
         #expect(AuraTubeInfo.backupSchemaVersion == 2)
     }
 

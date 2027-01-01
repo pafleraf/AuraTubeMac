@@ -58,7 +58,7 @@ actor ArtworkPaletteExtractor {
 
             do {
                 var request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 10)
-                request.setValue("AuraTubeMac/1.1", forHTTPHeaderField: "User-Agent")
+                request.setValue("AudioWaveMac/1.2", forHTTPHeaderField: "User-Agent")
                 let (data, _) = try await URLSession.shared.data(for: request)
                 if let extracted = Self.extractPalette(from: data) {
                     cache[key] = extracted

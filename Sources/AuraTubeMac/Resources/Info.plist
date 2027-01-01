@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>es</string>
 	<key>CFBundleDisplayName</key>
-	<string>AuraTube</string>
+	<string>AudioWave</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -17,8 +17,8 @@
 			<string>Alternate</string>
 			<key>LSItemContentTypes</key>
 			<array>
-				<string>com.auratube.vgm</string>
-				<string>com.auratube.vgz</string>
+				<string>com.audiowave.vgm</string>
+				<string>com.audiowave.vgz</string>
 			</array>
 		</dict>
 	</array>
@@ -51,7 +51,7 @@
 			<key>UTTypeDescription</key>
 			<string>Video Game Music (VGM)</string>
 			<key>UTTypeIdentifier</key>
-			<string>com.auratube.vgm</string>
+			<string>com.audiowave.vgm</string>
 			<key>UTTypeTagSpecification</key>
 			<dict>
 				<key>public.filename-extension</key>
@@ -69,7 +69,7 @@
 			<key>UTTypeDescription</key>
 			<string>Compressed Video Game Music (VGZ)</string>
 			<key>UTTypeIdentifier</key>
-			<string>com.auratube.vgz</string>
+			<string>com.audiowave.vgz</string>
 			<key>UTTypeTagSpecification</key>
 			<dict>
 				<key>public.filename-extension</key>

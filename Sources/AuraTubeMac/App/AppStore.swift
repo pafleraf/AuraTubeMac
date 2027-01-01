@@ -634,10 +634,10 @@ final class AppStore {
     func exportLibraryBackupWithPanel() {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
-        let defaultName = "auratube-backup-\(formatter.string(from: Date())).json"
+        let defaultName = "audiowave-backup-\(formatter.string(from: Date())).json"
 
         let panel = NSSavePanel()
-        panel.title = "Exportar copia de seguridad de AuraTube"
+        panel.title = "Exportar copia de seguridad de AudioWave"
         panel.nameFieldStringValue = defaultName
         panel.allowedContentTypes = [.json]
         panel.canCreateDirectories = true
@@ -658,7 +658,7 @@ final class AppStore {
 
     func importLibraryBackupWithPanel(mode: BackupImportMode) {
         let panel = NSOpenPanel()
-        panel.title = "Importar copia de seguridad JSON de AuraTube"
+        panel.title = "Importar copia de seguridad JSON de AudioWave"
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false

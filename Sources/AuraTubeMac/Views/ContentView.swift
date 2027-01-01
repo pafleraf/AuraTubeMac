@@ -220,7 +220,7 @@ struct ContentView: View {
 
     private var sidebarView: some View {
         List(selection: $store.selectedDestination) {
-            Section("AuraTube") {
+            Section(AuraTubeInfo.appName) {
                 Label("En reproducción", systemImage: "waveform.circle")
                     .tag(SidebarDestination.nowPlaying)
 
